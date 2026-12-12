@@ -190,9 +190,6 @@
       .btn-icon:hover {
         background: rgba(90, 73, 88, 0.12);
       }
-      #btn-sidebar {
-        display: none;
-      }
       .menu-anchor {
         position: relative;
       }
@@ -362,6 +359,12 @@
       }
       #sidebar-scrim {
         display: none;
+      }
+      /* Wide windows: the sidebar column is hidden while the sidebar is closed. */
+      @media (min-width: 981px) {
+        #app:not(.sidebar-open) #sidebar {
+          display: none;
+        }
       }
 
       /* ---------- Right editor sidebar ---------- */
@@ -1756,9 +1759,6 @@
         :root {
           --sidebar-w: 210px;
         }
-        #btn-sidebar {
-          display: inline-flex;
-        }
         #sidebar {
           position: fixed;
           top: var(--topbar-h);
@@ -1931,7 +1931,7 @@
           class="btn-icon"
           id="btn-sidebar"
           type="button"
-          aria-label="Toggle sidebar"
+          aria-label="Show sidebar"
           aria-expanded="false"
           aria-controls="sidebar"
         >

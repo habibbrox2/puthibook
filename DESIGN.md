@@ -66,6 +66,11 @@ The page container is the primary grid element. Key structural patterns:
 - **≤900px:** the editor tools float over the page
 - **≤640px:** compact top bar and toolbar for phone-width windows
 
+The topbar hamburger is always visible and toggles the left sidebar at every window width:
+on wide windows it hides/shows the sidebar column (the viewer takes the full width); on
+≤980px it slides the sidebar in/out as a drawer behind a scrim. The choice is remembered
+in localStorage.
+
 The toolbar never scrolls sideways: tools wrap onto a second row, so no tool hides.
 
 **Spacing rhythm:** 8px base unit; vertical rhythm uses 4px increment for compact areas (form fields, tool icons) and 8px/16px for larger sections (page margins, sidebar padding).

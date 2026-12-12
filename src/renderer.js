@@ -3233,17 +3233,60 @@ async function initUpdater() {
 /* UI wiring                                                          */
 /* ------------------------------------------------------------------ */
 
-function closeSidebar() {
+/*
+ * The left sidebar has one open/closed state, stored as the `sidebar-open`
+ * class on #app:
+ * - Wide windows: the sidebar is a column; the CSS hides the column while
+ *   the class is absent, so the viewer takes the full width.
+ * - Narrow windows: the sidebar is a drawer that slides in only with the
+ *   class, behind a scrim.
+ */
+const SIDEBAR_OPEN_KEY = "pm-sidebar-open";
+
+function isWideViewport() {
+  return Boolean(window.matchMedia && window.matchMedia("(min-width: 981px)").matches);
+}
+
+function readStoredSidebarOpen() {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_OPEN_KEY);
+    if (saved !== null) return saved !== "0";
+  } catch (_) {
+    /* Storage can be blocked; the sidebar then follows the viewport. */
+  }
+  return null;
+}
+
+function applySidebarOpen(open) {
   const app = $("app");
-  if (app) app.classList.remove("sidebar-open");
-  if (el.btnSidebar) el.btnSidebar.setAttribute("aria-expanded", "false");
+  if (app) app.classList.toggle("sidebar-open", open);
+  if (el.btnSidebar) {
+    el.btnSidebar.setAttribute("aria-expanded", String(open));
+    el.btnSidebar.setAttribute(
+      "aria-label",
+      open ? "Hide sidebar" : "Show sidebar"
+    );
+  }
+  try {
+    localStorage.setItem(SIDEBAR_OPEN_KEY, open ? "1" : "0");
+  } catch (_) {
+    /* Storage can be blocked; the toggle still works for this session. */
+  }
+}
+
+function initSidebarVisibility() {
+  const stored = readStoredSidebarOpen();
+  applySidebarOpen(stored !== null ? stored : isWideViewport());
 }
 
 function toggleSidebar() {
   const app = $("app");
   if (!app) return;
-  const open = app.classList.toggle("sidebar-open");
-  if (el.btnSidebar) el.btnSidebar.setAttribute("aria-expanded", String(open));
+  applySidebarOpen(!app.classList.contains("sidebar-open"));
+}
+
+function closeSidebar() {
+  applySidebarOpen(false);
 }
 
 function togglePagesMenu(force) {
@@ -3828,6 +3871,7 @@ async function toggleShellIntegration() {
 
 async function init() {
   bindUi();
+  initSidebarVisibility();
   initViewer();
   initSignaturePad();
 

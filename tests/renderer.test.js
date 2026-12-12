@@ -351,6 +351,69 @@ describe("startup", () => {
   });
 });
 
+describe("sidebar visibility", () => {
+  test("the topbar toggle is wired and flips the sidebar state", async () => {
+    // The jsdom matchMedia stub reports a narrow viewport, so the sidebar
+    // starts closed and the topbar toggle must be available to show it.
+    expect($("app").classList.contains("sidebar-open")).toBe(false);
+    expect($("btn-sidebar").getAttribute("aria-expanded")).toBe("false");
+    expect($("btn-sidebar").getAttribute("aria-label")).toBe("Show sidebar");
+
+    click("btn-sidebar");
+    await flush();
+
+    expect($("app").classList.contains("sidebar-open")).toBe(true);
+    expect($("btn-sidebar").getAttribute("aria-expanded")).toBe("true");
+    expect($("btn-sidebar").getAttribute("aria-label")).toBe("Hide sidebar");
+
+    click("btn-sidebar");
+    await flush();
+
+    expect($("app").classList.contains("sidebar-open")).toBe(false);
+    expect($("btn-sidebar").getAttribute("aria-expanded")).toBe("false");
+    expect($("btn-sidebar").getAttribute("aria-label")).toBe("Show sidebar");
+  });
+
+  test("the sidebar choice is remembered in localStorage", async () => {
+    click("btn-sidebar");
+    await flush();
+    expect(window.localStorage.getItem("pm-sidebar-open")).toBe("1");
+
+    click("btn-sidebar");
+    await flush();
+    expect(window.localStorage.getItem("pm-sidebar-open")).toBe("0");
+  });
+
+  test("the scrim click closes an open sidebar", async () => {
+    click("btn-sidebar");
+    await flush();
+    expect($("app").classList.contains("sidebar-open")).toBe(true);
+
+    click("sidebar-scrim");
+    await flush();
+
+    expect($("app").classList.contains("sidebar-open")).toBe(false);
+    expect($("btn-sidebar").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("actions that dismiss the sidebar also hide it", async () => {
+    click("btn-sidebar");
+    await flush();
+    expect($("app").classList.contains("sidebar-open")).toBe(true);
+
+    // Opening a document through a sidebar nav item closes the sidebar.
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\docs\\report.pdf"],
+    });
+    click("nav-open");
+    await flush(8);
+
+    expect($("app").classList.contains("sidebar-open")).toBe(false);
+    expect(window.localStorage.getItem("pm-sidebar-open")).toBe("0");
+  });
+});
+
 describe("workspace mode", () => {
   test("starts in view mode and toggles to editor mode", async () => {
     await openDoc("mode.pdf", 1);

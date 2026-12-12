@@ -401,6 +401,40 @@ async function run() {
   await cdp.screenshot("03-second-doc.png");
 
   // --- 10. Responsive layout ----------------------------------------------
+  // On wide windows the sidebar column is visible by default; verify the
+  // hide/show toggle, then leave it closed for the narrow-layout check.
+  const wideVisible = await cdp.eval(`(() => {
+    const sidebar = document.getElementById('sidebar');
+    return getComputedStyle(sidebar).display !== 'none';
+  })()`);
+  check("The sidebar column is visible on wide windows", wideVisible);
+
+  await cdp.eval("document.getElementById('btn-sidebar').click()");
+  await sleep(400);
+  const wideHidden = await cdp.eval(`(() => {
+    const sidebar = document.getElementById('sidebar');
+    return {
+      hidden: getComputedStyle(sidebar).display === 'none',
+      expanded: document.getElementById('btn-sidebar').getAttribute('aria-expanded'),
+    };
+  })()`);
+  check(
+    "Hiding the sidebar removes the column from the layout",
+    wideHidden.hidden && wideHidden.expanded === "false",
+    JSON.stringify(wideHidden)
+  );
+
+  await cdp.eval("document.getElementById('btn-sidebar').click()");
+  await sleep(400);
+  const wideShown = await cdp.eval(`(() => {
+    const sidebar = document.getElementById('sidebar');
+    return getComputedStyle(sidebar).display !== 'none';
+  })()`);
+  check("Showing the sidebar restores the column", wideShown);
+
+  // Leave the sidebar closed for the narrow-layout check below.
+  await cdp.eval("document.getElementById('btn-sidebar').click()");
+  await sleep(400);
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width: 820,
     height: 700,
