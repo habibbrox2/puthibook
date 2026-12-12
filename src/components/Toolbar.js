@@ -18,7 +18,7 @@ const Toolbar = () => {
     <div
       style={{
         padding: "8px 16px",
-        background: "var(--pf-editor-font, #faf7f2)",
+        background: "var(--pf-neutral-bg, #faf7f2)",
         display: "flex",
         alignItems: "center",
         height: "44px",
@@ -26,6 +26,7 @@ const Toolbar = () => {
     >
       <button
         onClick={handleOpen}
+        aria-label="Open PDF file"
         style={{
           flexShrink: 0,
           minWidth: "44px",
