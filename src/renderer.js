@@ -1,4 +1,4 @@
-﻿// PuthiFlow renderer — PDF viewer + editor built on the vendored pdf.js viewer.
+// PuthiFlow renderer — PDF viewer + editor built on the vendored pdf.js viewer.
 //
 // Rendering, search and annotation editing come from pdf.js; structural edits
 // (combine, insert/replace/delete pages, image stamps) are delegated to
@@ -12,6 +12,7 @@ import {
 } from "./vendor/pdfjs/web/pdf_viewer.mjs";
 import {
   addImageStamp,
+  cropPages,
   deletePage,
   flattenForm,
   imagesToPdf,
@@ -20,6 +21,8 @@ import {
   readFormFields,
   replacePage,
   rotatePage,
+  setBackground,
+  setMetadata,
 } from "./pdf-ops.js";
 import { createModeController, MODE_EDITOR, MODE_VIEW } from "./mode-controller.js";
 import { formatFieldValue } from "./form-fields.js";
@@ -68,6 +71,7 @@ const state = {
   loadToken: 0,
   fileName: "",
   filePath: null,
+  currentFilePath: null, // track the open file path for save overwrite
   scale: 1.0,
   lastQuery: "",
   isSearching: false,
@@ -81,6 +85,57 @@ const state = {
   dirty: false,
   shellEnabled: false,
 };
+
+/**
+ * Undo/redo history for structural PDF edits. Every edit stores a full
+ * snapshot of the working PDF, so restoring one is just reloading those bytes.
+ */
+const UndoRedo = {
+  snapshots: [],
+  index: -1,
+  max: 20,
+
+  reset() {
+    this.snapshots = [];
+    this.index = -1;
+    updateUndoRedoButtons();
+  },
+
+  /** Records the state after an edit; the first edit also keeps the original. */
+  record(before, after, label, page) {
+    const previous = toBytes(before);
+    const next = toBytes(after);
+    if (!previous || !next) return;
+    if (!this.snapshots.length) {
+      this.snapshots.push({ bytes: previous.slice(), label: "Original", page });
+      this.index = 0;
+    }
+    // A new edit after undo discards the redo tail.
+    this.snapshots = this.snapshots.slice(0, this.index + 1);
+    this.snapshots.push({ bytes: next.slice(), label, page });
+    if (this.snapshots.length > this.max + 1) this.snapshots.shift();
+    this.index = this.snapshots.length - 1;
+    updateUndoRedoButtons();
+  },
+
+  /** Returns the snapshot `offset` steps away from the current one. */
+  target(offset) {
+    const next = this.index + offset;
+    if (next < 0 || next >= this.snapshots.length) return null;
+    return { snapshot: this.snapshots[next], index: next };
+  },
+
+  canUndo() { return this.index > 0; },
+  canRedo() { return this.index >= 0 && this.index < this.snapshots.length - 1; },
+};
+
+/** Update enabled state of Undo/Redo UI */
+function updateUndoRedoButtons() {
+  const canU = UndoRedo.canUndo();
+  const canR = UndoRedo.canRedo();
+  if (el.undo) el.undo.disabled = !canU;
+  if (el.redo) el.redo.disabled = !canR;
+}
 
 const el = {};
 const $ = (id) => document.getElementById(id);
@@ -327,6 +382,226 @@ function resolveChoice(value) {
   if (resolve) resolve(value);
 }
 
+/* ------------------------------------------------------------------ */
+/* Document Metadata                                                    */
+/* ------------------------------------------------------------------ */
+
+// Track if metadata editor is open
+let metadataEditorOpen = false;
+
+/**
+ * Shows a metadata editor modal for the current PDF document.
+ * Allows editing of title, author, and subject.
+ */
+function showMetadataEditor() {
+  if (metadataEditorOpen) return;
+  metadataEditorOpen = true;
+  openMetadataDialog();
+}
+
+async function openMetadataDialog() {
+  if (!el.metadataModal) {
+    // Create metadata editor UI
+    const modal = document.createElement("div");
+    modal.id = "metadata-modal";
+    modal.className = "modal-backdrop";
+    modal.innerHTML = "<div class=\"modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"metadata-heading\"><div class=\"modal-header\"><span id=\"metadata-heading\">Document Metadata</span><button class=\"btn-secondary\" id=\"metadata-close\" type=\"button\">Close</button></div><div class=\"modal-body\"><div class=\"modal-field\"><label for=\"metadata-title\">Title</label><input type=\"text\" id=\"metadata-title\" placeholder=\"Document title\" /></div><div class=\"modal-field\"><label for=\"metadata-author\">Author</label><input type=\"text\" id=\"metadata-author\" placeholder=\"Author name\" /></div><div class=\"modal-field\"><label for=\"metadata-subject\">Subject</label><input type=\"text\" id=\"metadata-subject\" placeholder=\"Document subject\" /></div></div><div class=\"modal-actions\"><button class=\"btn-secondary\" id=\"metadata-cancel\" type=\"button\">Cancel</button><button class=\"btn-primary\" id=\"metadata-save\" type=\"button\">Save</button></div></div>";
+    document.body.appendChild(modal);
+
+    // Add event listeners
+    const saveBtn = document.getElementById("metadata-save");
+    const cancelBtn = document.getElementById("metadata-cancel");
+    const closeBtn = document.getElementById("metadata-close");
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => saveMetadata());
+    }
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", () => closeMetadataEditor());
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => closeMetadataEditor());
+    }
+    // Close on modal click outside
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeMetadataEditor();
+    });
+  }
+  openModal("metadata-modal");
+  // Pre-fill the current properties so saving does not silently clear them.
+  try {
+    if (window.puthiflowApi && window.puthiflowApi.getMetadata) {
+      const bytes = await getWorkingBytes();
+      const meta = await window.puthiflowApi.getMetadata(bytes);
+      const fill = (id, value) => {
+        const input = document.getElementById(id);
+        if (input && !input.value) input.value = value || "";
+      };
+      fill("metadata-title", meta && meta.title);
+      fill("metadata-author", meta && meta.author);
+      fill("metadata-subject", meta && meta.subject);
+    }
+  } catch (_) {
+    /* document properties are optional */
+  }
+}
+
+/**
+ * Saves the metadata from the editor form into the PDF itself.
+ */
+function saveMetadata() {
+  const title = document.getElementById("metadata-title")?.value || "";
+  const author = document.getElementById("metadata-author")?.value || "";
+  const subject = document.getElementById("metadata-subject")?.value || "";
+  closeMetadataEditor();
+  void applyStructuralOp(
+    "Saving document properties…",
+    (base) => setMetadata(base, { title, author, subject }),
+    { doneMessage: "Document properties saved" }
+  );
+}
+
+/**
+ * Closes the metadata editor without saving.
+ */
+function closeMetadataEditor() {
+  metadataEditorOpen = false;
+  closeModal("metadata-modal");
+}
+
+/**
+ * Generic small form modal. Fields are re-populated every time it opens, so a
+ * single element can serve repeated uses with fresh defaults.
+ */
+function openInputModal({ id, title, fields = [], applyLabel = "Apply", onApply }) {
+  let modal = document.getElementById(id);
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = id;
+    modal.className = "modal-backdrop";
+    const body = fields
+      .map(
+        (field) =>
+          `<div class="modal-field"><label for="${id}-${field.name}">${field.label}</label><input id="${id}-${field.name}" type="${field.type || "text"}" /></div>`
+      )
+      .join("");
+    modal.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="${id}-heading"><div class="modal-header"><span id="${id}-heading">${title}</span><button class="btn-secondary" id="${id}-close" type="button">Close</button></div><div class="modal-body">${body}</div><div class="modal-actions"><button class="btn-secondary" id="${id}-cancel" type="button">Cancel</button><button class="btn-primary" id="${id}-apply" type="button">${applyLabel}</button></div></div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeModal(id);
+    });
+    modal.querySelector(`#${id}-close`).addEventListener("click", () => closeModal(id));
+    modal.querySelector(`#${id}-cancel`).addEventListener("click", () => closeModal(id));
+    modal.querySelector(`#${id}-apply`).addEventListener("click", () => {
+      const values = {};
+      for (const field of modal._fields || []) {
+        const input = document.getElementById(`${id}-${field.name}`);
+        const raw = input ? input.value : "";
+        values[field.name] = field.type === "number" ? Number(raw) : raw;
+      }
+      closeModal(id);
+      if (typeof modal._onApply === "function") modal._onApply(values);
+    });
+  }
+  modal._fields = fields;
+  modal._onApply = onApply;
+  for (const field of fields) {
+    const input = document.getElementById(`${id}-${field.name}`);
+    if (input) {
+      input.value =
+        field.value === undefined || field.value === null ? "" : String(field.value);
+    }
+  }
+  openModal(id);
+  const first = fields[0] && document.getElementById(`${id}-${fields[0].name}`);
+  if (first && typeof first.focus === "function") first.focus();
+}
+
+/**
+ * Applies a solid background colour behind every page.
+ */
+function showBackgroundEditor() {
+  if (!state.pdfDoc) {
+    toast("Open a PDF first.");
+    return;
+  }
+  openInputModal({
+    id: "background-modal",
+    title: "Page background",
+    applyLabel: "Apply",
+    fields: [
+      { name: "color", label: "Background color", type: "color", value: "#ffffff" },
+    ],
+    onApply: (values) => {
+      const color = String(values.color || "#ffffff").replace("#", "").toUpperCase();
+      if (!/^[0-9A-F]{6}$/.test(color)) {
+        toast("Pick a valid background color.");
+        return;
+      }
+      void applyStructuralOp(
+        "Applying background…",
+        (base) => setBackground(base, { type: "color", color }),
+        { doneMessage: "Background applied" }
+      );
+    },
+  });
+}
+
+/**
+ * Crops every page to a rectangle in PDF points. Defaults to the current
+ * page's own view box so the dialog opens with a valid rectangle.
+ */
+async function showCropEditor() {
+  if (!state.pdfDoc) {
+    toast("Open a PDF first.");
+    return;
+  }
+  let box = { x0: 0, y0: 0, x1: 612, y1: 792 };
+  try {
+    const page = await state.pdfDoc.getPage(
+      pdfViewer ? pdfViewer.currentPageNumber : 1
+    );
+    const view = Array.isArray(page.view) ? page.view : null;
+    if (view && view.length === 4) {
+      box = { x0: view[0], y0: view[1], x1: view[2], y1: view[3] };
+    }
+  } catch (_) {
+    /* fall back to the letter-size rectangle */
+  }
+  openInputModal({
+    id: "crop-modal",
+    title: "Crop pages",
+    applyLabel: "Crop",
+    fields: [
+      { name: "x0", label: "Left (pt)", type: "number", value: Math.round(box.x0) },
+      { name: "y0", label: "Bottom (pt)", type: "number", value: Math.round(box.y0) },
+      { name: "x1", label: "Right (pt)", type: "number", value: Math.round(box.x1) },
+      { name: "y1", label: "Top (pt)", type: "number", value: Math.round(box.y1) },
+    ],
+    onApply: (values) => {
+      const rect = {
+        x0: values.x0,
+        y0: values.y0,
+        x1: values.x1,
+        y1: values.y1,
+      };
+      if (
+        ![rect.x0, rect.y0, rect.x1, rect.y1].every(Number.isFinite) ||
+        rect.x1 <= rect.x0 ||
+        rect.y1 <= rect.y0
+      ) {
+        toast("Crop needs a rectangle wider and taller than zero.");
+        return;
+      }
+      void applyStructuralOp(
+        "Cropping pages…",
+        (base) => cropPages(base, rect),
+        { doneMessage: "Pages cropped" }
+      );
+    },
+  });
+}
+
 function selectedChoice() {
   const checked = el.choiceOptions
     ? el.choiceOptions.querySelector("input[name=\"choice-option\"]:checked")
@@ -374,6 +649,8 @@ function updateUi() {
     el.btnZoomOut,
     el.btnFit,
     el.btnPrint,
+    el.btnSetBackground,
+    el.btnCrop,
     el.btnCloseDoc,
     el.btnSearchPrev,
     el.btnSearchNext,
@@ -694,6 +971,8 @@ async function loadPdfFromArrayBuffer(arrayBuffer, name, filePath = null, option
   updateUi();
   setStatus(`Opened: ${state.fileName}`);
   markDirty(false);
+  // A freshly opened document starts a new edit history.
+  if (!options.keepHistory) UndoRedo.reset();
   renderFormPanel();
   // Detect fields in the background; a scan failure must never block the open.
   void scanFormFields({ silent: true });
@@ -836,6 +1115,19 @@ function zoomOut() {
   pdfViewer.currentScale = Math.max((pdfViewer.currentScale || 1) - 0.1, 0.3);
 }
 
+/** Zoom in/out via mouse wheel while holding Ctrl */
+function onViewerWheel(event) {
+  if (!event.ctrlKey) return;
+  event.preventDefault();
+  const delta = event.deltaY || -event.detail || 0; // positive = scroll down
+  // Zoom out when scrolling down, in when scrolling up
+  if (delta > 0) {
+    zoomOut();
+  } else {
+    zoomIn();
+  }
+}
+
 function fitWidth() {
   if (!pdfViewer || !state.pdfDoc) return;
   pdfViewer.currentScaleValue = "page-width";
@@ -852,33 +1144,40 @@ function doPrint() {
 
 async function savePdf() {
   if (!state.pdfDoc) return;
+  await saveToDialog();
+}
+
+/** Opens the save dialog with the current file as the suggested target. */
+async function saveToDialog() {
+  const defaultPath =
+    state.currentFilePath || state.filePath || state.fileName || "document.pdf";
   showBusy("Preparing PDF…");
   try {
     const bytes = await getWorkingBytes();
-    // A document that has never been saved (dragged in, or built from images)
-    // keeps its own name instead of gaining an "-edited" suffix.
-    const defaultPath = state.filePath ? `${baseName()}-edited.pdf` : state.fileName || "document.pdf";
-
     if (window.puthiflowApi && window.puthiflowApi.savePdf) {
       const result = await window.puthiflowApi.savePdf(defaultPath, bytes);
-      if (result && !result.canceled) {
-        markDirty(false);
-        setStatus(`Saved: ${result.filePath || defaultPath}`);
-        toast(`Saved ${result.filePath || defaultPath}`);
-      } else {
+      if (!result || result.canceled) {
         setStatus("Save canceled");
+        return;
       }
+      state.currentFilePath = result.filePath || defaultPath;
+      state.filePath = state.currentFilePath;
+      markDirty(false);
+      setStatus(`Saved: ${state.currentFilePath}`);
+      toast(`Saved ${state.currentFilePath}`);
       return;
     }
 
     const blob = new Blob([bytes], { type: "application/pdf" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = defaultPath;
+    a.download = defaultPath.split(/[\\/]/).pop() || "document.pdf";
     a.click();
     URL.revokeObjectURL(a.href);
+    state.currentFilePath = defaultPath;
     markDirty(false);
     setStatus(`Saved: ${defaultPath}`);
+    toast(`Saved ${defaultPath}`);
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
     setStatus(`Save failed: ${message}`);
@@ -1499,8 +1798,10 @@ async function applyStructuralOp(label, producer, options = {}) {
     if (!bytes || !bytes.byteLength) throw new Error("The edit produced no data.");
     const ok = await loadPdfFromArrayBuffer(bytes, state.fileName, state.filePath, {
       page: options.page || page,
+      keepHistory: true,
     });
     if (!ok) return false;
+    UndoRedo.record(before, bytes, label.replace(/…$/, ""), options.page || page);
     markDirty(true);
     updateUi();
     setStatus(`${label.replace(/…$/, "")} — done`);
@@ -1511,6 +1812,42 @@ async function applyStructuralOp(label, producer, options = {}) {
     setStatus(`${label.replace(/…$/, "")} failed: ${message}`);
     toast(`Could not update the PDF: ${message}`);
     return false;
+  } finally {
+    hideBusy();
+  }
+}
+
+/**
+ * Moves one step through the undo history (-1) or redo history (+1). The
+ * snapshots are complete PDFs, so this simply reloads the target one.
+ */
+async function stepHistory(offset) {
+  if (!state.pdfDoc) return;
+  const target = UndoRedo.target(offset);
+  if (!target) {
+    setStatus(offset < 0 ? "Nothing to undo" : "Nothing to redo");
+    return;
+  }
+  const verb = offset < 0 ? "Undo" : "Redo";
+  // Undo names the edit being reverted, redo names the edit being re-applied.
+  const label =
+    offset < 0
+      ? UndoRedo.snapshots[UndoRedo.index]?.label || "edit"
+      : target.snapshot.label;
+  showBusy(`${verb}…`);
+  try {
+    const ok = await loadPdfFromArrayBuffer(
+      target.snapshot.bytes.slice(),
+      state.fileName,
+      state.filePath,
+      { page: target.snapshot.page, keepHistory: true }
+    );
+    if (!ok) return;
+    UndoRedo.index = target.index;
+    updateUndoRedoButtons();
+    markDirty(true);
+    updateUi();
+    setStatus(`${verb}: ${label}`);
   } finally {
     hideBusy();
   }
@@ -3338,6 +3675,8 @@ function bindUi() {
   el.btnOpen = $("btn-open");
   el.btnSave = $("btn-save");
   el.btnPrint = $("btn-print");
+  el.btnSetBackground = $("btn-set-background");
+  el.btnCrop = $("btn-crop");
   el.btnCloseDoc = $("btn-close-doc");
   el.btnPrev = $("btn-prev");
   el.btnNext = $("btn-next");
@@ -3438,6 +3777,8 @@ function bindUi() {
 
   on("btn-save", "click", savePdf);
   on("btn-print", "click", doPrint);
+  on("btn-set-background", "click", showBackgroundEditor);
+  on("btn-crop", "click", showCropEditor);
   on("btn-prev", "click", onPrev);
   on("btn-next", "click", onNext);
   on("btn-zoom-in", "click", zoomIn);
@@ -3445,6 +3786,7 @@ function bindUi() {
   on("btn-fit", "click", fitWidth);
   on("btn-close-doc", "click", async () => {
     await destroyCurrentDocument();
+    UndoRedo.reset();
     showEmpty();
     updateUi();
     setStatus("Document closed");
@@ -3686,7 +4028,7 @@ function handleShortcut(event) {
     openFromFilePicker();
   } else if (key === "s") {
     event.preventDefault();
-    savePdf();
+    void savePdf();
   } else if (key === "f") {
     event.preventDefault();
     if (el.searchInput) {
@@ -3696,9 +4038,13 @@ function handleShortcut(event) {
   } else if (key === "p") {
     event.preventDefault();
     doPrint();
-  } else if (key === "m") {
+  } else if (key === "m" && !event.shiftKey) {
     event.preventDefault();
     runMenuAction(combinePdfs);
+  } else if (key === "m" && event.shiftKey) {
+    // Ctrl + Shift + M: document metadata
+    event.preventDefault();
+    if (state.pdfDoc) showMetadataEditor();
   } else if (key === "e") {
     event.preventDefault();
     toggleWorkspaceMode();
@@ -3719,6 +4065,23 @@ function handleShortcut(event) {
   } else if (key === "-") {
     event.preventDefault();
     zoomOut();
+  } else if (key === "z") {
+    // Ctrl + Z undoes, Ctrl + Shift + Z redoes.
+    event.preventDefault();
+    closeAllMenus();
+    void stepHistory(event.shiftKey ? 1 : -1);
+  } else if (key === "y") {
+    event.preventDefault();
+    closeAllMenus();
+    void stepHistory(1);
+  } else if (key === "g") {
+    // Ctrl + G / Ctrl + Shift + G: next / previous match.
+    event.preventDefault();
+    if (state.pdfDoc) runSearch(event.shiftKey ? "prev" : "next");
+  } else if (key === "t" && event.shiftKey) {
+    // Ctrl + Shift + T: switch to the free-text editing tool.
+    event.preventDefault();
+    if (state.pdfDoc) applyEditorMode("text");
   }
 }
 
@@ -3908,6 +4271,11 @@ async function init() {
 
   await initShellIntegration();
   await initUpdater();
+
+  // Add mouse wheel zoom support (Ctrl + wheel)
+  if (el.viewerContainer) {
+    el.viewerContainer.addEventListener("wheel", onViewerWheel, { passive: false });
+  }
 }
 
 if (document.readyState === "loading") {

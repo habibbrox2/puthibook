@@ -10,7 +10,12 @@
 //   yRatio    centre of the stamp: 0 = top edge, 1 = bottom edge (screen order)
 //   widthRatio / heightRatio are fractions of the unrotated page size
 //   rotation  degrees counter-clockwise about the stamp's centre
-import { PDFDocument, degrees } from "./vendor/pdf-lib/pdf-lib.esm.min.js";
+import {
+  PDFDocument,
+  StandardFonts,
+  degrees,
+  rgb,
+} from "./vendor/pdf-lib/pdf-lib.esm.min.js";
 import { clampCenterForRotation } from "./editor-geometry.js";
 import {
   describeFormFields,
@@ -58,6 +63,32 @@ function assertPageIndex(doc, index) {
 function clamp(value, min, max) {
   if (!Number.isFinite(value)) return min;
   return Math.min(Math.max(value, min), max);
+}
+
+const STANDARD_FONT_NAMES = {
+  Helvetica: StandardFonts.Helvetica,
+  HelveticaBold: StandardFonts.HelveticaBold,
+  HelveticaOblique: StandardFonts.HelveticaOblique,
+  TimesRoman: StandardFonts.TimesRoman,
+  TimesRomanBold: StandardFonts.TimesRomanBold,
+  Courier: StandardFonts.Courier,
+};
+
+/** Embeds one of pdf-lib's built-in fonts, falling back to Helvetica. */
+async function embedStandardFont(doc, name) {
+  const key = STANDARD_FONT_NAMES[name] ? name : "Helvetica";
+  return doc.embedFont(STANDARD_FONT_NAMES[key]);
+}
+
+/** Parses "RRGGBB" (optionally prefixed with #) into a pdf-lib colour. */
+function hexColor(value) {
+  const hex = String(value || "000000").replace("#", "").toUpperCase();
+  if (!/^[0-9A-F]{6}$/.test(hex)) return rgb(0, 0, 0);
+  return rgb(
+    parseInt(hex.slice(0, 2), 16) / 255,
+    parseInt(hex.slice(2, 4), 16) / 255,
+    parseInt(hex.slice(4, 6), 16) / 255
+  );
 }
 
 function describeError(err) {
@@ -356,6 +387,352 @@ export async function flattenForm(bytes) {
       throw new Error("This PDF only has buttons or signatures; there is nothing to flatten.");
     }
     form.flatten();
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Adds a watermark text to a specific page.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {number} pageIndex - 0-based page index
+ * @param {string} watermarkText - Watermark text content
+ * @param {object} options - Optional parameters
+ * @param {string} [options.font='Helvetica'] - Standard font family
+ * @param {number} [options.fontSize=50] - Font size
+ * @param {number} [options.opacity=0.3] - Opacity (0-1)
+ * @param {number} [options.rotation=45] - Rotation in degrees
+ * @param {string} [options.color='FF0000'] - Text color in hex (RGB)
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function addWatermarkText(bytes, pageIndex, watermarkText, options = {}) {
+  try {
+    const doc = await openPdf(bytes);
+    assertPageIndex(doc, pageIndex);
+    const page = doc.getPage(pageIndex);
+    const text = String(watermarkText || "");
+    if (!text.trim()) throw new Error("The watermark text is empty.");
+
+    const font = await embedStandardFont(doc, options.font);
+    const fontSize = Number(options.fontSize) > 0 ? Number(options.fontSize) : 50;
+    const opacity = clamp(Number(options.opacity ?? 0.3), 0.01, 1);
+    const rotation = Number(options.rotation ?? 45);
+    const { width, height } = page.getSize();
+    const textWidth = font.widthOfTextAtSize(text, fontSize);
+
+    page.drawText(text, {
+      x: width / 2 - textWidth / 2,
+      y: height / 2 - fontSize / 2,
+      size: fontSize,
+      font,
+      color: hexColor(options.color || "FF0000"),
+      opacity,
+      rotate: degrees(rotation),
+    });
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Adds a watermark image to a specific page.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {number} pageIndex - 0-based page index
+ * @param {Uint8Array|ArrayBuffer} imageBytes - Image bytes (PNG or JPEG)
+ * @param {object} options - Optional parameters
+ * @param {string} [options.mimeType='image/png'] - Image type
+ * @param {number} [options.xRatio=0.5] - Horizontal centre (0=left, 1=right)
+ * @param {number} [options.yRatio=0.5] - Vertical centre (0=top, 1=bottom)
+ * @param {number} [options.widthRatio=0.5] - Width as fraction of page width
+ * @param {number} [options.opacity=0.3] - Opacity (0-1)
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function addWatermarkImage(bytes, pageIndex, imageBytes, options = {}) {
+  try {
+    const doc = await openPdf(bytes);
+    assertPageIndex(doc, pageIndex);
+    const page = doc.getPage(pageIndex);
+    const imageData = toBytes(imageBytes);
+    if (imageData.byteLength === 0) throw new Error("The watermark image is empty.");
+
+    const isJpeg =
+      /jpe?g/i.test(String(options.mimeType || "image/png")) ||
+      (imageData[0] === 0xff && imageData[1] === 0xd8);
+    const image = isJpeg
+      ? await doc.embedJpg(imageData)
+      : await doc.embedPng(imageData);
+
+    const { width, height } = page.getSize();
+    const widthRatio = clamp(Number(options.widthRatio ?? 0.5), 0.02, 1);
+    const imgWidth = width * widthRatio;
+    const imgHeight = (image.height / image.width) * imgWidth;
+    const x = width * clamp(Number(options.xRatio ?? 0.5), 0, 1) - imgWidth / 2;
+    // yRatio is screen-order, matching the stamp helpers.
+    const y =
+      height * (1 - clamp(Number(options.yRatio ?? 0.5), 0, 1)) - imgHeight / 2;
+
+    page.drawImage(image, {
+      x,
+      y,
+      width: imgWidth,
+      height: imgHeight,
+      opacity: clamp(Number(options.opacity ?? 0.3), 0.01, 1),
+    });
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Adds a header or footer line to one page (pageIndex) or every page (-1).
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {number} pageIndex - 0-based page index, or -1 for all pages
+ * @param {string} content - Header/footer text content
+ * @param {object} options - Optional parameters
+ * @param {string} [options.position='top'] - 'top' or 'bottom'
+ * @param {string} [options.font='Helvetica'] - Standard font family
+ * @param {number} [options.fontSize=10] - Font size
+ * @param {number} [options.offset=20] - Offset from page edge in points
+ * @param {string} [options.color='000000'] - Text color in hex (RGB)
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function addHeaderFooter(bytes, pageIndex, content, options = {}) {
+  try {
+    const doc = await openPdf(bytes);
+    const text = String(content || "");
+    if (!text.trim()) throw new Error("The header/footer text is empty.");
+
+    const pagesToModify =
+      pageIndex === -1 ? doc.getPages() : [doc.getPage(pageIndex)];
+    const font = await embedStandardFont(doc, options.font);
+    const fontSize = Number(options.fontSize) > 0 ? Number(options.fontSize) : 10;
+    const offset = Number(options.offset ?? 20);
+    const position = options.position === "bottom" ? "bottom" : "top";
+    const color = hexColor(options.color || "000000");
+
+    for (const page of pagesToModify) {
+      const { width, height } = page.getSize();
+      const textWidth = font.widthOfTextAtSize(text, fontSize);
+      const x = Math.max(0, width / 2 - textWidth / 2);
+      // PDF origin is bottom-left: a top header sits near the top edge.
+      const y = position === "top" ? height - offset - fontSize : offset;
+      page.drawText(text, { x, y, size: fontSize, font, color });
+    }
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Adds page numbers to every page.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {object} options - Optional parameters
+ * @param {number} [options.start=1] - Starting page number
+ * @param {number} [options.step=1] - Increment between page numbers
+ * @param {string} [options.position='bottom'] - 'top' or 'bottom'
+ * @param {string} [options.font='Helvetica'] - Standard font family
+ * @param {number} [options.fontSize=10] - Font size
+ * @param {number} [options.offset=20] - Offset from page edge in points
+ * @param {string} [options.color='000000'] - Text color in hex (RGB)
+ * @param {string} [options.format='P%p'] - Format: %p = page, %P = total pages
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function addPageNumbers(bytes, options = {}) {
+  try {
+    const doc = await openPdf(bytes);
+    const pageCount = doc.getPageCount();
+    const start = Number(options.start ?? 1);
+    const step = Number(options.step ?? 1);
+    const position = options.position === "top" ? "top" : "bottom";
+    const font = await embedStandardFont(doc, options.font);
+    const fontSize = Number(options.fontSize) > 0 ? Number(options.fontSize) : 10;
+    const offset = Number(options.offset ?? 20);
+    const color = hexColor(options.color || "000000");
+    const format = String(options.format || "P%p");
+
+    for (let i = 0; i < pageCount; i += 1) {
+      const page = doc.getPage(i);
+      const { width, height } = page.getSize();
+      const pageNum = start + i * step;
+      const text = format
+        .replace(/%P/g, String(pageCount))
+        .replace(/%p/g, String(pageNum));
+      const textWidth = font.widthOfTextAtSize(text, fontSize);
+      const x = Math.max(0, width / 2 - textWidth / 2);
+      const y = position === "top" ? height - offset - fontSize : offset;
+      page.drawText(text, { x, y, size: fontSize, font, color });
+    }
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Edits document metadata (title, author, subject, keywords).
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {object} metadata - Metadata properties to set
+ * @param {string} [metadata.title] - Document title
+ * @param {string} [metadata.author] - Document author
+ * @param {string} [metadata.subject] - Document subject
+ * @param {string[]} [metadata.keywords] - Document keywords
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function setMetadata(bytes, metadata) {
+  try {
+    const doc = await openPdf(bytes);
+
+    if (metadata.title !== undefined) {
+      doc.setTitle(metadata.title);
+    }
+    if (metadata.author !== undefined) {
+      doc.setAuthor(metadata.author);
+    }
+    if (metadata.subject !== undefined) {
+      doc.setSubject(metadata.subject);
+    }
+    if (metadata.keywords !== undefined && Array.isArray(metadata.keywords)) {
+      doc.setKeywords(metadata.keywords);
+    }
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Crops all pages to a specified rectangle.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {object} rect - Rectangle in points [x0, y0, x1, y1]
+ * @param {number} rect.x0 - Left coordinate
+ * @param {number} rect.y0 - Bottom coordinate
+ * @param {number} rect.x1 - Right coordinate
+ * @param {number} rect.y1 - Top coordinate
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function cropPages(bytes, rect) {
+  try {
+    const doc = await openPdf(bytes);
+    const x0 = Number(rect && rect.x0);
+    const y0 = Number(rect && rect.y0);
+    const x1 = Number(rect && rect.x1);
+    const y1 = Number(rect && rect.y1);
+    if (![x0, y0, x1, y1].every(Number.isFinite) || x1 <= x0 || y1 <= y0) {
+      throw new Error("Invalid crop rectangle.");
+    }
+
+    for (const page of doc.getPages()) {
+      // pdf-lib expects (x, y, width, height), not corner coordinates.
+      page.setCropBox(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Sets background color or image for all pages.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {object} options - Optional parameters
+ * @param {string} [options.type='color'] - 'color' or 'image'
+ * @param {string} [options.color='FFFFFF'] - Colour as RRGGBB or AARRGGBB hex
+ * @param {Uint8Array|ArrayBuffer} [options.imageBytes] - Image bytes for background
+ * @param {number} [options.imageOpacity=1] - Image opacity (0-1)
+ * @param {number} [options.imageXRatio=0] - X position ratio (0=left, 1=right)
+ * @param {number} [options.imageYRatio=0] - Y position ratio (0=top, 1=bottom)
+ * @param {number} [options.imageWidthRatio=1] - Width as fraction of page width
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function setBackground(bytes, options = {}) {
+  try {
+    const doc = await openPdf(bytes);
+    const type = options.type || "color";
+
+    if (type === "color") {
+      const color = options.color || "FFFFFF";
+
+      // Accept "RRGGBB" or "AARRGGBB"; only the RGB channels are painted.
+      const colorStr = String(color).replace("#", "").toUpperCase();
+      const rgbStr = colorStr.length === 8 ? colorStr.slice(-6) : colorStr;
+      if (!/^[0-9A-F]{6}$/.test(rgbStr)) {
+        throw new Error("Invalid background color.");
+      }
+
+      const r = parseInt(rgbStr.slice(0, 2), 16) / 255;
+      const g = parseInt(rgbStr.slice(2, 4), 16) / 255;
+      const b = parseInt(rgbStr.slice(4, 6), 16) / 255;
+
+      for (const page of doc.getPages()) {
+        const { width, height } = page.getSize();
+        // Prepend the fill so it sits *behind* the existing page content
+        // instead of covering it.
+        page.node.normalize();
+        let contents = page.node.normalizedEntries().Contents;
+        if (!contents) {
+          contents = doc.context.obj([]);
+          page.node.set(doc.context.obj("Contents"), contents);
+        }
+        const stream = doc.context.stream(
+          `q\n${r} ${g} ${b} rg\n0 0 ${width} ${height} re\nf\nQ\n`
+        );
+        contents.insert(0, doc.context.register(stream));
+      }
+    } else if (type === "image" && options.imageBytes) {
+      const imageData = toBytes(options.imageBytes);
+      if (imageData.byteLength === 0) throw new Error("The background image is empty.");
+      const isJpeg =
+        /jpe?g/i.test(String(options.mimeType || "image/png")) ||
+        (imageData[0] === 0xff && imageData[1] === 0xd8);
+      const image = isJpeg
+        ? await doc.embedJpg(imageData)
+        : await doc.embedPng(imageData);
+      const imageOpacity = clamp(Number(options.imageOpacity ?? 1), 0.01, 1);
+      const imageXRatio = clamp(Number(options.imageXRatio ?? 0), 0, 1);
+      const imageYRatio = clamp(Number(options.imageYRatio ?? 0), 0, 1);
+      const imageWidthRatio = clamp(Number(options.imageWidthRatio ?? 1), 0.02, 1);
+
+      for (const page of doc.getPages()) {
+        const { width, height } = page.getSize();
+        const drawWidth = width * imageWidthRatio;
+        const drawHeight = (image.height / image.width) * drawWidth;
+        const x = width * imageXRatio - drawWidth / 2;
+        const y = height * (1 - imageYRatio) - drawHeight / 2;
+
+        page.drawImage(image, {
+          x,
+          y,
+          width: drawWidth,
+          height: drawHeight,
+          opacity: imageOpacity,
+        });
+        // drawImage appends a stream; move it to the front so the image stays
+        // behind the existing page content, like the colour branch does.
+        const contents = page.node.normalizedEntries().Contents;
+        const last = contents.size() - 1;
+        const ref = contents.get(last);
+        contents.remove(last);
+        contents.insert(0, ref);
+      }
+    }
+
     return await doc.save();
   } catch (err) {
     throw describeError(err);

@@ -102,6 +102,18 @@ describe("structural operations (real pdf-lib runner)", () => {
     expect(names).toMatch(/flattenForm paints the field values into the page/);
     expect(names).toMatch(/flattenForm rejects a PDF without form fields/);
   });
+
+  test("crops pages and sets a background behind the content", () => {
+    const names = report.checks.map((check) => check.name).join("\n");
+    expect(names).toMatch(/cropPages uses the requested corner coordinates/);
+    expect(names).toMatch(/cropPages crops every page/);
+    expect(names).toMatch(/cropPages rejects an empty rectangle/);
+    expect(names).toMatch(/setBackground prepends a fill behind the page content/);
+    expect(names).toMatch(/setBackground keeps every page/);
+    expect(names).toMatch(/setBackground places an image behind the page content/);
+    expect(names).toMatch(/setBackground keeps every page for image backgrounds/);
+    expect(names).toMatch(/setBackground rejects an invalid colour/);
+  });
 });
 
 describe("vendored pdf-lib bundle", () => {

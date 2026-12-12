@@ -539,6 +539,99 @@ try {
   }
   check("flattenForm rejects a PDF without form fields", emptyFormRejected);
 
+  // -------- crop --------
+  const cropped = await ops.cropPages(base, { x0: 20, y0: 30, x1: 400, y1: 500 });
+  const croppedDoc = await PDFDocument.load(cropped);
+  const cropBox = croppedDoc.getPage(0).getCropBox();
+  check("cropPages keeps the page count", croppedDoc.getPageCount() === 2);
+  check(
+    "cropPages uses the requested corner coordinates",
+    Math.round(cropBox.x) === 20 &&
+      Math.round(cropBox.y) === 30 &&
+      Math.round(cropBox.width) === 380 &&
+      Math.round(cropBox.height) === 470,
+    JSON.stringify(cropBox)
+  );
+  check(
+    "cropPages crops every page",
+    Math.round(croppedDoc.getPage(1).getCropBox().width) === 380
+  );
+
+  let cropRejected = false;
+  try {
+    await ops.cropPages(base, { x0: 0, y0: 0, x1: 0, y1: 10 });
+  } catch (err) {
+    cropRejected = /invalid crop rectangle/i.test(err.message);
+  }
+  check("cropPages rejects an empty rectangle", cropRejected);
+
+  // -------- background --------
+  const background = await ops.setBackground(base, { type: "color", color: "112233" });
+  const backgroundDoc = await PDFDocument.load(background);
+  const backgroundContents = backgroundDoc.getPage(0).node.normalizedEntries().Contents;
+  const decodeStreamAt = (index) => {
+    const stream = backgroundDoc.context.lookup(backgroundContents.get(index));
+    const raw = Buffer.from(stream.getContents());
+    try {
+      return inflateSync(raw).toString("latin1");
+    } catch {
+      return raw.toString("latin1");
+    }
+  };
+  const firstContent = decodeStreamAt(0);
+  const secondContent = decodeStreamAt(1);
+  const fillIndex = / rg/.test(firstContent) ? 0 : / rg/.test(secondContent) ? 1 : -1;
+  const fillContent = fillIndex === 1 ? secondContent : firstContent;
+  check(
+    "setBackground prepends a fill behind the page content",
+    fillIndex >= 0 &&
+      fillIndex <= 1 &&
+      /0\.06666.*0\.13333.*0\.2 rg/.test(fillContent) &&
+      /\bre\b/.test(fillContent),
+    `index ${fillIndex}: ${fillContent.slice(0, 120)}`
+  );
+  check("setBackground keeps every page", backgroundDoc.getPageCount() === 2);
+
+  const imageBackground = await ops.setBackground(base, {
+    type: "image",
+    imageBytes: png,
+    mimeType: "image/png",
+  });
+  const imageBackgroundDoc = await PDFDocument.load(imageBackground);
+  const imageBackgroundContents =
+    imageBackgroundDoc.getPage(0).node.normalizedEntries().Contents;
+  const decodeImageStream = (index) => {
+    const stream = imageBackgroundDoc.context.lookup(imageBackgroundContents.get(index));
+    const raw = Buffer.from(stream.getContents());
+    try {
+      return inflateSync(raw).toString("latin1");
+    } catch {
+      return raw.toString("latin1");
+    }
+  };
+  const streams = Array.from({ length: imageBackgroundContents.size() }, (_, i) =>
+    decodeImageStream(i)
+  );
+  const imageIndex = streams.findIndex((text) => /\bDo\b/.test(text));
+  const textIndex = streams.findIndex((text) => /\bTj\b/.test(text));
+  check(
+    "setBackground places an image behind the page content",
+    imageIndex >= 0 && textIndex >= 0 && imageIndex < textIndex,
+    `image ${imageIndex}, text ${textIndex}`
+  );
+  check(
+    "setBackground keeps every page for image backgrounds",
+    imageBackgroundDoc.getPageCount() === 2
+  );
+
+  let backgroundRejected = false;
+  try {
+    await ops.setBackground(base, { type: "color", color: "not-a-color" });
+  } catch (err) {
+    backgroundRejected = /invalid background color/i.test(err.message);
+  }
+  check("setBackground rejects an invalid colour", backgroundRejected);
+
   // -------- errors --------
   let corruptRejected = false;
   try {
