@@ -1258,6 +1258,40 @@
       .modal-backdrop.open {
         display: flex;
       }
+      /* Labelled inputs used by the metadata, background and crop dialogs. */
+      .modal-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 12px;
+      }
+      .modal-field:last-child {
+        margin-bottom: 0;
+      }
+      .modal-field label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--pf-text-primary);
+      }
+      .modal-field input {
+        height: 34px;
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #d7e1ec;
+        border-radius: 8px;
+        padding: 0 10px;
+        font-size: 13px;
+        background: #fff;
+        color: var(--text);
+      }
+      .modal-field input[type="color"] {
+        width: 64px;
+        padding: 3px;
+      }
+      .modal-field input:focus-visible {
+        outline: 2px solid var(--pf-primary-accent);
+        outline-offset: 1px;
+      }
       .modal {
         background: var(--pf-neutral-bg);
         border-radius: var(--pf-radius-lg);
@@ -1924,6 +1958,8 @@
       <symbol id="pf-chevron-up" viewBox="0 0 24 24"><path d="M5.5 14.5 12 8l6.5 6.5"/></symbol>
       <symbol id="pf-chevron-down" viewBox="0 0 24 24"><path d="M5.5 9.5 12 16l6.5-6.5"/></symbol>
       <symbol id="pf-fit" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></symbol>
+      <symbol id="pf-crop" viewBox="0 0 24 24"><path d="M6 3v15h15"/><path d="M3 6h15v15"/></symbol>
+      <symbol id="pf-background" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M7 8V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></symbol>
     </svg>
     <div id="app">
       <header id="topbar">
@@ -2115,6 +2151,12 @@
             </div>
 
             <div class="tool-group" role="group" aria-label="Document">
+              <button class="tool-btn" id="btn-set-background" type="button" title="Set page background" disabled>
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-background"></use></svg><span class="label">Background</span>
+              </button>
+              <button class="tool-btn" id="btn-crop" type="button" title="Crop pages" disabled>
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-crop"></use></svg><span class="label">Crop</span>
+              </button>
               <button class="tool-btn" id="btn-print" type="button" title="Print (Ctrl+P)" disabled>
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-print"></use></svg><span class="label">Print</span>
               </button>
