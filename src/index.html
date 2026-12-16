@@ -12,18 +12,53 @@
     <link rel="stylesheet" href="./vendor/pdfjs/web/pdf_viewer.css" />
     <style>
       :root {
-        --pf-neutral-bg: #faf7f2;
-        --pf-primary-accent: #5a4958;
-        --pf-text-primary: #212529;
-        --pf-text-secondary: #6c757d;
-        --pf-success: #28a745;
-        --pf-error: #dc3545;
-        --pf-warning: #ffc107;
-        --pf-info: #17a2b8;
+        /* PuthiFlow Brand Palette v2.0 — Core Colors */
+        --brand-indigo-900: #06142E;
+        --brand-indigo-800: #0F1F4A;
+        --brand-indigo-600: #1E3A6E;
+        --brand-blue-500: #0EA5E9;
+        --brand-blue-600: #0284C7;
+        --brand-amber-500: #F59E0B;
+        --brand-amber-600: #F97316;
+        --brand-white: #FFFFFF;
+        --brand-slate-50: #F7F9FC;
+        --brand-slate-100: #E8EDF5;
+        --brand-slate-300: #C7D5E5;
+        --brand-slate-500: #4A5C7A;
+        --brand-slate-700: #334155;
+        --brand-border: #DCE5EF;
+
+        /* Gradients */
+        --gradient-brand-blue: linear-gradient(90deg, #0EA5E9 0%, #3B82F6 100%);
+        --gradient-surface: linear-gradient(135deg, #0F1F4A 0%, #06142E 100%);
+        --gradient-page: linear-gradient(90deg, #FFFFFF 0%, #E8EDF5 100%);
+        --gradient-accent: linear-gradient(90deg, #F59E0B 0%, #F97316 100%);
+
+        /* Semantic Colors (Light) */
+        --success: #059669;
+        --warning: #D97706;
+        --danger: #DC2626;
+        --info: #0284C7;
+
+        /* Dark Mode Colors (media query applies below) */
+        --success-dark: #10B981;
+        --warning-dark: #F59E0B;
+        --danger-dark: #EF4444;
+        --info-dark: #38BDF8;
+
+        /* Legacy aliases for backward compatibility during transition */
+        --pf-neutral-bg: var(--brand-slate-50);
+        --pf-primary-accent: var(--brand-blue-500);
+        --pf-text-primary: var(--brand-slate-700);
+        --pf-text-secondary: var(--brand-slate-500);
+        --pf-success: var(--success);
+        --pf-error: var(--danger);
+        --pf-warning: var(--warning);
+        --pf-info: var(--info);
         --pf-radius: 4px;
         --pf-radius-lg: 8px;
-        --pf-shadow-ambient: 0 1px 0 rgba(0,0,0,0.04);
-        --pf-shadow-focus: 0 0 0 2px #5a4958, 0 0 0 4px #faf7f2;
+        --pf-shadow-ambient: 0 1px 3px rgba(6, 20, 46, 0.08);
+        --pf-shadow-focus: 0 0 0 3px var(--brand-blue-500);
         --pf-font-scale: 1.2;
         --pf-ease: cubic-bezier(0.4, 0, 0.2, 1);
         --pf-duration-fast: 150ms;
@@ -33,10 +68,10 @@
         --sidebar-w: 240px;
         --editor-sidebar-w: 292px;
         /* Surfaces and lines the component rules already reference. */
-        --pf-surface: #ffffff;
-        --pf-surface-2: #f4f7fb;
-        --pf-line: #e3ebf3;
-        --pf-text: #212529;
+        --pf-surface: var(--brand-white);
+        --pf-surface-2: var(--brand-slate-100);
+        --pf-line: var(--brand-border);
+        --pf-text: var(--brand-slate-700);
         --surface: var(--pf-surface);
         --surface-2: var(--pf-surface-2);
         --line: var(--pf-line);
@@ -61,6 +96,33 @@
         --z-toast: 120;
         /* Windows: keep native scrollbars and form fields in the light scheme. */
         color-scheme: light;
+      }
+
+      /* Dark Mode — respects prefers-color-scheme */
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --pf-neutral-bg: var(--brand-indigo-900);
+          --pf-primary-accent: var(--brand-blue-500);
+          --pf-text-primary: var(--brand-white);
+          --pf-text-secondary: var(--brand-slate-300);
+          --pf-success: var(--success-dark);
+          --pf-error: var(--danger-dark);
+          --pf-warning: var(--warning-dark);
+          --pf-info: var(--info-dark);
+          --pf-shadow-ambient: 0 1px 3px rgba(0, 0, 0, 0.3);
+          --pf-shadow-focus: 0 0 0 3px var(--brand-blue-500);
+          --pf-surface: var(--brand-indigo-800);
+          --pf-surface-2: var(--brand-indigo-600);
+          --pf-line: var(--brand-indigo-600);
+          --pf-text: var(--brand-white);
+          --surface: var(--pf-surface);
+          --surface-2: var(--pf-surface-2);
+          --line: var(--pf-line);
+          --text: var(--pf-text);
+          --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.3);
+          --shadow-2: 0 12px 28px rgba(0, 0, 0, 0.4);
+          color-scheme: dark;
+        }
       }
       * {
         box-sizing: border-box;
@@ -163,7 +225,7 @@
         box-shadow: var(--pf-shadow-ambient);
       }
       .btn-primary:hover {
-        background: #6a5a6a;
+        background: var(--brand-blue-600);
         transition: background 0.16s var(--pf-ease);
       }
       .btn-primary:active {
@@ -228,7 +290,7 @@
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #8a9bae;
+        color: var(--pf-text-secondary);
       }
       .menu-item {
         display: flex;
@@ -241,14 +303,14 @@
         border-radius: 8px;
         font: inherit;
         font-size: 13px;
-        color: #25384d;
+        color: var(--pf-text-primary);
         text-align: left;
         cursor: pointer;
       }
       .menu-item:hover:not(:disabled),
       .menu-item:focus-visible {
-        background: #eef5fd;
-        color: #0a56a3;
+        background: var(--pf-surface-2);
+        color: var(--info);
         outline: none;
         transition: background 0.14s var(--pf-ease), color 0.14s var(--pf-ease);
       }
@@ -257,14 +319,14 @@
         cursor: default;
       }
       .menu-item .mi-ico {
-        color: #4d7fae;
+        color: var(--info);
       }
       .menu-item .kbd {
         margin-left: auto;
         font-size: 10.5px;
-        color: #8b9caf;
-        background: #f4f8fc;
-        border: 1px solid #e3ecf5;
+        color: var(--pf-text-secondary);
+        background: var(--pf-surface-2);
+        border: 1px solid var(--pf-line);
         border-radius: 5px;
         padding: 1px 5px;
       }
@@ -297,7 +359,7 @@
         letter-spacing: 0.07em;
         text-transform: uppercase;
         color: var(--pf-text-secondary);
-        border-bottom: 1px solid #e7eef6;
+        border-bottom: 1px solid var(--pf-line);
         background: var(--pf-neutral-bg);
       }
       .sidebar-list {
@@ -323,11 +385,11 @@
         width: 100%;
       }
       .sidebar-item:hover:not(:disabled) {
-        background: #eef5fd;
+        background: var(--pf-surface-2);
         color: var(--pf-primary-accent);
       }
       .sidebar-item.active {
-        background: #e7f2fa;
+        background: var(--pf-surface-2);
         color: var(--pf-primary-accent);
         font-weight: 600;
       }
@@ -346,14 +408,14 @@
         font-weight: 700;
         letter-spacing: 0.07em;
         text-transform: uppercase;
-        color: #8b9caf;
+        color: var(--pf-text-secondary);
       }
       .sidebar-footer {
         margin-top: auto;
         padding: 12px 16px;
-        border-top: 1px solid #e7eef6;
+        border-top: 1px solid var(--pf-line);
         font-size: 11px;
-        color: #6b7c90;
+        color: var(--pf-text-secondary);
         background: #fff;
         line-height: 1.55;
       }
@@ -382,7 +444,7 @@
       #editor-sidebar[hidden] { display: none !important; }
       .editor-sidebar-header {
         padding: 14px 16px 12px;
-        border-bottom: 1px solid #e3ebf3;
+        border-bottom: 1px solid var(--pf-line);
         background: var(--pf-neutral-bg);
         position: sticky;
         top: 0;
@@ -407,11 +469,11 @@
         gap: 6px;
         padding: 4px 8px;
         border-radius: 999px;
-        background: #eaf7ef;
-        color: #1f7a45;
+        background: rgba(var(--success), 0.1);
+        color: var(--success);
         font-size: 10px;
         font-weight: 700;
-        border: 1px solid #cfe8d8;
+        border: 1px solid rgba(var(--success), 0.3);
         white-space: nowrap;
       }
       .editor-sidebar-badge::before {
@@ -419,18 +481,18 @@
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #2da15d;
+        background: var(--success);
         box-shadow: 0 0 0 3px rgba(45,161,93,0.12);
       }
       .editor-sidebar-sub {
         display: block;
         margin-top: 4px;
         font-size: 11px;
-        color: #67809a;
+        color: var(--pf-text-secondary);
       }
       .editor-sidebar-section {
         padding: 12px 12px;
-        border-bottom: 1px solid #e3ebf3;
+        border-bottom: 1px solid var(--pf-line);
       }
       .editor-sidebar-group {
         display: flex;
@@ -441,13 +503,13 @@
         font-weight: 700;
         letter-spacing: 0.07em;
         text-transform: uppercase;
-        color: #68809a;
+        color: var(--pf-text-secondary);
       }
       .editor-sidebar-group::after {
         content: "";
         height: 1px;
         flex: 1 1 auto;
-        background: linear-gradient(90deg, #dbe7f2 0%, rgba(219,231,242,0));
+        background: linear-gradient(90deg, var(--pf-line) 0%, rgba(219,231,242,0));
       }
       .editor-tool-grid {
         display: grid;
@@ -460,7 +522,7 @@
         justify-content: flex-start;
         gap: 8px;
         padding: 9px 10px;
-        border: 1px solid #d7e4f1;
+        border: 1px solid var(--pf-line);
         background: var(--pf-neutral-bg);
         border-radius: var(--pf-radius);
         font-size: 12px;
@@ -469,21 +531,21 @@
         box-shadow: var(--pf-shadow-ambient);
       }
       .editor-tool-grid .tool-btn:hover:not(:disabled) {
-        background: #eef5fd;
+        background: var(--pf-surface-2);
         border-color: var(--pf-primary-accent);
         color: var(--pf-primary-accent);
         transform: translateY(-1px);
         transition: background 0.14s var(--pf-ease), border-color 0.14s var(--pf-ease), color 0.14s var(--pf-ease), transform 0.14s var(--pf-ease);
       }
       .editor-tool-grid .tool-btn.active {
-        background: linear-gradient(180deg, #eef5fd 0%, #e7f2fa 100%);
+        background: linear-gradient(180deg, var(--pf-surface-2) 0%, var(--pf-surface-2) 100%);
         border-color: var(--pf-primary-accent);
         color: var(--pf-primary-accent);
         box-shadow: inset 0 0 0 1px var(--pf-primary-accent), var(--pf-shadow-ambient);
       }
       .editor-tool-grid .tool-btn:disabled {
         opacity: 0.52;
-        background: #faf7f2;
+        background: var(--pf-neutral-bg);
       }
       .editor-tool-grid .tool-btn .ico {
         width: 18px;
@@ -496,7 +558,7 @@
         min-width: 0;
         min-height: 40px;
         border-radius: var(--pf-radius);
-        border: 1px solid #d4e2f0;
+        border: 1px solid var(--pf-line);
         background: var(--pf-neutral-bg);
         padding: 8px 10px;
         color: var(--pf-text-primary);
@@ -509,15 +571,94 @@
         margin-top: 10px;
         padding: 9px 10px;
         border-radius: 9px;
-        background: #f1f7fd;
-        border: 1px solid #dceaf7;
+        background: var(--pf-surface-2);
+        border: 1px solid var(--pf-line);
         font-size: 11px;
         line-height: 1.5;
-        color: #5f7690;
+        color: var(--pf-text-secondary);
       }
+
+      /* Freetext formatting toolbar */
+      .freetext-toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .freetext-format-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .freetext-format-sep {
+        width: 100%;
+        height: 1px;
+        background: linear-gradient(90deg, var(--pf-line) 0%, rgba(215,228,241,0));
+      }
+      .format-btn {
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--pf-line);
+        background: var(--pf-neutral-bg);
+        border-radius: 6px;
+        cursor: pointer;
+        color: var(--pf-text-primary);
+        transition: background 0.14s var(--pf-ease), border-color 0.14s var(--pf-ease), color 0.14s var(--pf-ease), box-shadow 0.14s var(--pf-ease);
+      }
+      .format-btn:hover:not(:disabled) {
+        background: var(--pf-surface-2);
+        border-color: var(--pf-primary-accent);
+        color: var(--pf-primary-accent);
+        box-shadow: var(--pf-shadow-ambient);
+      }
+      .format-btn:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+      .format-btn[aria-pressed="true"] {
+        background: linear-gradient(180deg, var(--pf-surface-2) 0%, var(--pf-surface-2) 100%);
+        border-color: var(--pf-primary-accent);
+        color: var(--pf-primary-accent);
+        box-shadow: inset 0 0 0 1px var(--pf-primary-accent), var(--pf-shadow-ambient);
+      }
+      .format-btn:focus-visible {
+        outline: 2px solid var(--pf-primary-accent);
+        outline-offset: 2px;
+      }
+      .format-btn .ico {
+        width: 16px;
+        height: 16px;
+      }
+      .freetext-format-row .text-style-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--pf-text-primary);
+        white-space: nowrap;
+      }
+      .freetext-format-row input[type="range"] {
+        flex: 1 1 80px;
+        min-width: 60px;
+      }
+      .freetext-format-row input[type="color"] {
+        width: 28px;
+        height: 28px;
+        padding: 2px;
+        border: 1px solid var(--pf-line);
+        border-radius: 6px;
+        background: #fff;
+      }
+      .text-style-value {
+        min-width: 24px;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: var(--pf-text-primary);
+      }
+
       .editor-sidebar-status {
         margin-top: auto;
-        background: #fbfdff;
+        background: var(--pf-surface);
       }
       .editor-active-tool {
         display: inline-flex;
@@ -526,15 +667,168 @@
         padding: 7px 10px;
         border-radius: 9px;
         background: #fff;
-        border: 1px solid #d7e4f1;
-        color: #163e63;
+        border: 1px solid var(--pf-line);
+        color: var(--pf-text-primary);
         font-size: 12px;
         font-weight: 700;
       }
       .editor-sidebar-kbd {
         margin-top: 8px;
         font-size: 11px;
-        color: #71859a;
+        color: var(--pf-text-secondary);
+      }
+
+      /* ---------- Page thumbnail sidebar ---------- */
+      #page-thumbnail-sidebar {
+        flex: 0 0 180px;
+        width: 180px;
+        background: var(--pf-neutral-bg);
+        border-left: 1px solid var(--pf-text-secondary);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+      #page-thumbnail-sidebar[hidden] { display: none !important; }
+      .thumbnail-sidebar-header {
+        padding: 12px 12px 8px;
+        border-bottom: 1px solid var(--pf-line);
+        background: var(--pf-neutral-bg);
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+      .thumbnail-sidebar-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .thumbnail-sidebar-title {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--pf-text-primary);
+        letter-spacing: 0.01em;
+      }
+      .thumbnail-sidebar-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--pf-surface-2);
+        color: var(--pf-primary-accent);
+        font-size: 9.5px;
+        font-weight: 700;
+        border: 1px solid var(--pf-line);
+        white-space: nowrap;
+      }
+      .thumbnail-sidebar-sub {
+        display: block;
+        margin-top: 3px;
+        font-size: 10.5px;
+        color: var(--pf-text-secondary);
+      }
+      .thumbnail-list {
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+        flex: 1 1 auto;
+      }
+      .thumbnail-item {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--pf-radius);
+        padding: 6px;
+        cursor: grab;
+        transition: box-shadow 0.14s var(--pf-ease), border-color 0.14s var(--pf-ease);
+      }
+      .thumbnail-item:hover {
+        border-color: var(--pf-primary-accent);
+        box-shadow: var(--pf-shadow-ambient);
+      }
+      .thumbnail-item.dragging {
+        opacity: 0.5;
+        cursor: grabbing;
+        box-shadow: var(--pf-shadow-ambient);
+      }
+      .thumbnail-item.drop-target {
+        border-color: var(--pf-primary-accent);
+        border-style: dashed;
+        background: var(--pf-surface-2);
+      }
+      .thumbnail-item .thumbnail-canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 3px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(16,32,52,0.08);
+      }
+      .thumbnail-item .thumbnail-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 5px;
+        font-size: 10.5px;
+        font-weight: 600;
+        color: var(--pf-text-primary);
+      }
+      .thumbnail-item .thumbnail-page-num {
+        font-variant-numeric: tabular-nums;
+        color: var(--pf-text-secondary);
+      }
+      .thumbnail-item .thumbnail-drag-handle {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 20px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--pf-text-secondary);
+        border-radius: 4px;
+        opacity: 0;
+        transition: opacity 0.14s var(--pf-ease), background 0.14s var(--pf-ease);
+      }
+      .thumbnail-item:hover .thumbnail-drag-handle,
+      .thumbnail-item:focus-within .thumbnail-drag-handle {
+        opacity: 1;
+      }
+      .thumbnail-item .thumbnail-drag-handle:hover {
+        background: var(--pf-surface-2);
+        color: var(--pf-primary-accent);
+      }
+      .thumbnail-item .thumbnail-drag-handle:focus-visible {
+        opacity: 1;
+        outline: 2px solid var(--pf-primary-accent);
+        outline-offset: 1px;
+      }
+      .thumbnail-empty {
+        padding: 20px 12px;
+        text-align: center;
+        font-size: 11px;
+        color: var(--pf-text-secondary);
+      }
+      .thumbnail-actions {
+        padding: 8px 12px;
+        border-top: 1px solid var(--pf-line);
+        background: var(--pf-neutral-bg);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .thumbnail-actions .btn-secondary {
+        justify-content: center;
+        padding: 7px 10px;
+        font-size: 11.5px;
       }
 
       /* ---------- Forms panel ---------- */
@@ -547,9 +841,9 @@
         min-height: 36px;
         padding: 8px 10px;
         border-radius: 9px;
-        border: 1px solid #d7e4f1;
-        background: #ffffff;
-        color: #29445f;
+        border: 1px solid var(--pf-line);
+        background: var(--pf-surface);
+        color: var(--pf-text-primary);
         font-size: 12px;
         font-weight: 600;
         cursor: pointer;
@@ -558,9 +852,9 @@
         grid-column: 1 / -1;
       }
       .form-actions .form-btn:hover:not(:disabled) {
-        background: #f0f7ff;
-        border-color: #bcd3e8;
-        color: #0a579f;
+        background: var(--pf-surface-2);
+        border-color: var(--pf-line);
+        color: var(--info);
       }
       .form-actions .form-btn:disabled {
         opacity: 0.52;
@@ -571,9 +865,9 @@
         min-height: 34px;
         padding: 6px 8px;
         border-radius: 9px;
-        border: 1px solid #d7e4f1;
-        background: #ffffff;
-        color: #29445f;
+        border: 1px solid var(--pf-line);
+        background: var(--pf-surface);
+        color: var(--pf-text-primary);
         font-size: 12px;
         font-weight: 600;
       }
@@ -599,13 +893,13 @@
         text-align: left;
         padding: 8px 10px;
         border-radius: var(--pf-radius);
-        border: 1px solid #e0eaf4;
+        border: 1px solid var(--pf-line);
         background: var(--pf-neutral-bg);
         cursor: pointer;
       }
       .form-field-item:hover {
-        border-color: #b9d3e9;
-        background: #f6fbff;
+        border-color: var(--pf-line);
+        background: var(--pf-surface-2);
         transition: border-color 0.14s var(--pf-ease), background 0.14s var(--pf-ease);
       }
       .form-field-item:focus-visible {
@@ -621,8 +915,8 @@
       .form-field-type {
         padding: 1px 6px;
         border-radius: 999px;
-        background: #eaf4ff;
-        color: #1a5b93;
+        background: rgba(var(--info), 0.1);
+        color: var(--info);
         font-size: 9.5px;
         font-weight: 700;
         letter-spacing: 0.04em;
@@ -664,7 +958,7 @@
         align-items: center;
         gap: 8px;
         padding: 8px 12px;
-        background: linear-gradient(180deg, #ffffff, #fbfdff);
+        background: linear-gradient(180deg, var(--pf-surface), var(--pf-surface));
         border-bottom: 1px solid var(--line);
         /* Tools wrap onto a second row, so no tool hides behind a scrollbar. */
         flex-wrap: wrap;
@@ -677,7 +971,7 @@
         gap: 3px;
         padding: 3px;
         background: var(--surface-2);
-        border: 1px solid #e4ebf3;
+        border: 1px solid var(--pf-line);
         border-radius: 11px;
         flex: 0 0 auto;
       }
@@ -687,7 +981,7 @@
         padding: 0 9px;
         border: 0;
         background: transparent;
-        color: #2e4057;
+        color: var(--pf-text-primary);
         border-radius: 8px;
         cursor: pointer;
         font: inherit;
@@ -706,7 +1000,7 @@
         box-shadow: var(--pf-shadow-ambient);
       }
       .tool-btn.active {
-        background: linear-gradient(180deg, #eef5fd, #e7f2fa);
+        background: linear-gradient(180deg, var(--pf-surface-2), var(--pf-surface-2));
         color: var(--pf-primary-accent);
         box-shadow: inset 0 0 0 1px var(--pf-primary-accent), var(--pf-shadow-ambient);
       }
@@ -761,7 +1055,7 @@
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: #7dd3fc;
+        background: var(--brand-blue-500);
         box-shadow: 0 0 0 3px rgba(125,211,252,0.18);
         flex: 0 0 auto;
       }
@@ -782,17 +1076,17 @@
         font-weight: 700;
         letter-spacing: 0.03em;
         text-transform: uppercase;
-        color: #5d6f84;
+        color: var(--pf-text-secondary);
         padding: 2px 8px;
         border-radius: 999px;
-        background: #f1f6fb;
-        border: 1px solid #e4ebf3;
+        background: var(--pf-surface-2);
+        border: 1px solid var(--pf-line);
         white-space: nowrap;
       }
       #mode-indicator.editor-on {
-        color: #8a4b00;
-        background: #fff6e8;
-        border-color: #f2d7a6;
+        color: var(--warning);
+        background: rgba(var(--warning), 0.1);
+        border-color: rgba(var(--warning), 0.3);
       }
       .tool-btn .ico {
         font-size: 13px;
@@ -801,7 +1095,7 @@
       .tool-sep {
         width: 1px;
         height: 20px;
-        background: #dde5ee;
+        background: var(--pf-line);
         margin: 0 3px;
       }
       .zoom-label {
@@ -809,7 +1103,7 @@
         text-align: center;
         font-size: 12px;
         font-weight: 600;
-        color: #3a4e66;
+        color: var(--pf-text-primary);
         font-variant-numeric: tabular-nums;
       }
       #page-indicator {
@@ -819,7 +1113,7 @@
         margin-left: auto;
         padding-left: 10px;
         font-size: 12px;
-        color: #5b6d82;
+        color: var(--pf-text-secondary);
         /* A zero basis keeps the name on the first toolbar row; it then grows
            into the free space and truncates instead of pushing a new row. */
         flex: 1 1 0;
@@ -843,7 +1137,7 @@
       #search-input {
         height: 30px;
         width: 180px;
-        border: 1px solid #d7e1ec;
+        border: 1px solid var(--pf-line);
         border-radius: 8px;
         padding: 0 10px;
         font-size: 12px;
@@ -853,12 +1147,12 @@
       }
       #search-input:focus {
         outline: none;
-        border-color: #8fbdec;
+        border-color: var(--info);
         box-shadow: 0 0 0 3px rgba(23, 103, 232, 0.12);
       }
       #search-count {
         font-size: 11px;
-        color: #5d6f84;
+        color: var(--pf-text-secondary);
         min-width: 44px;
         text-align: center;
       }
@@ -866,12 +1160,12 @@
         width: 54px;
         height: 28px;
         text-align: center;
-        border: 1px solid #d7e1ec;
+        border: 1px solid var(--pf-line);
         border-radius: 6px;
         font-family: inherit;
         font-size: 12px;
         font-weight: 600;
-        color: #3a4e66;
+        color: var(--pf-text-primary);
         background: #fff;
       }
       #page-input:disabled {
@@ -884,7 +1178,7 @@
       }
       .font-select {
         height: 30px;
-        border: 1px solid #d7e1ec;
+        border: 1px solid var(--pf-line);
         border-radius: 8px;
         padding: 0 8px;
         font-size: 12px;
@@ -906,7 +1200,7 @@
         overflow: auto;
         overscroll-behavior: contain;
         scrollbar-gutter: stable;
-        background: radial-gradient(circle at 30% 10%, #f2f6fa 0%, #e6ebf1 70%, #dfe5ec 100%);
+        background: radial-gradient(circle at 30% 10%, var(--pf-surface-2) 0%, var(--pf-line) 70%, var(--pf-line) 100%);
       }
       #viewerContainer.stamp-mode {
         cursor: crosshair;
@@ -930,7 +1224,7 @@
         max-width: 520px;
         color: var(--pf-text-secondary);
         background: var(--pf-neutral-bg);
-        border: 1px solid #e2ebf4;
+        border: 1px solid var(--pf-line);
         border-radius: var(--pf-radius-lg);
         padding: 28px 26px;
         box-shadow: var(--pf-shadow-ambient);
@@ -942,8 +1236,8 @@
         height: 76px;
         margin: 0 auto 14px;
         border-radius: 18px;
-        background: linear-gradient(180deg, #f6faff, #e9f2fa);
-        border: 1px solid #d8e6f3;
+        background: linear-gradient(180deg, var(--pf-surface-2), var(--pf-surface-2));
+        border: 1px solid var(--pf-line);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -975,7 +1269,7 @@
         flex: 0 0 24px;
         height: 24px;
         background: var(--pf-neutral-bg);
-        border-top: 1px solid #e7eef6;
+        border-top: 1px solid var(--pf-line);
         display: flex;
         align-items: center;
         gap: 12px;
@@ -1023,7 +1317,7 @@
         padding: 24px 34px;
         border-radius: var(--pf-radius-lg);
         background: var(--pf-neutral-bg);
-        border: 1px solid #e3ecf6;
+        border: 1px solid var(--pf-line);
         box-shadow: var(--pf-shadow-ambient);
         font-size: 13px;
         color: var(--pf-text-primary);
@@ -1041,7 +1335,7 @@
         width: 42px;
         height: 42px;
         border-radius: 50%;
-        border: 3px solid #dceaf7;
+        border: 3px solid var(--pf-line);
         border-top-color: var(--pf-primary-accent);
         animation: spin 0.9s linear infinite;
       }
@@ -1058,7 +1352,7 @@
         width: 190px;
         height: 4px;
         border-radius: 999px;
-        background: #e2ecf6;
+        background: var(--pf-line);
         overflow: hidden;
       }
       .loading-fill {
@@ -1088,7 +1382,7 @@
         position: absolute;
         inset: 0;
         z-index: var(--z-page);
-        background: linear-gradient(100deg, #f5f8fb 28%, #e8f0f8 46%, #f5f8fb 64%);
+        background: linear-gradient(100deg, var(--pf-surface-2) 28%, var(--pf-surface-2) 46%, var(--pf-surface-2) 64%);
         background-size: 220% 100%;
         animation: shimmer 1.25s ease-in-out infinite;
       }
@@ -1161,13 +1455,13 @@
       }
       .update-head strong {
         font-size: 13.5px;
-        color: #14304f;
+        color: var(--pf-text-primary);
       }
       .update-close {
         margin-left: auto;
         border: 0;
         background: transparent;
-        color: #8294a8;
+        color: var(--pf-text-secondary);
         font-size: 18px;
         line-height: 1;
         cursor: pointer;
@@ -1175,12 +1469,12 @@
         border-radius: 6px;
       }
       .update-close:hover {
-        background: #f1f6fb;
-        color: #2e4057;
+        background: var(--pf-surface-2);
+        color: var(--pf-text-primary);
       }
       #update-message {
         font-size: 12px;
-        color: #5b6d82;
+        color: var(--pf-text-secondary);
         line-height: 1.55;
         margin-bottom: 10px;
       }
@@ -1194,7 +1488,7 @@
         flex: 1;
         height: 6px;
         border-radius: 999px;
-        background: #e4eef8;
+        background: var(--pf-surface-2);
         overflow: hidden;
       }
       .update-fill {
@@ -1292,7 +1586,7 @@
         height: 34px;
         width: 100%;
         box-sizing: border-box;
-        border: 1px solid #d7e1ec;
+        border: 1px solid var(--pf-line);
         border-radius: 8px;
         padding: 0 10px;
         font-size: 13px;
@@ -1329,7 +1623,7 @@
         padding: 14px 16px;
         font-weight: 700;
         color: var(--pf-text-primary);
-        border-bottom: 1px solid #e6edf5;
+        border-bottom: 1px solid var(--pf-line);
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -1354,7 +1648,7 @@
         display: flex;
         align-items: center;
         gap: 9px;
-        border: 1px solid #dde7f1;
+        border: 1px solid var(--pf-line);
         border-radius: var(--pf-radius);
         padding: 10px 12px;
         font-size: 13px;
@@ -1362,7 +1656,7 @@
         cursor: pointer;
       }
       .choice-option:hover {
-        background: #eef5fd;
+        background: var(--pf-surface-2);
       }
       .choice-option input {
         accent-color: var(--pf-primary-accent);
@@ -1370,7 +1664,7 @@
       #sig-canvas {
         width: 100%;
         height: 220px;
-        border: 1px solid #cad7e5;
+        border: 1px solid var(--pf-line);
         border-radius: 10px;
         background: #fff;
         touch-action: none;
@@ -1467,7 +1761,7 @@
         align-items: center;
         gap: 8px;
         padding: 6px 8px;
-        border: 1px solid #d7e3ef;
+        border: 1px solid var(--pf-line);
         border-radius: var(--pf-radius);
         background: var(--pf-neutral-bg);
         box-shadow: var(--pf-shadow-ambient);
@@ -1517,11 +1811,11 @@
         min-width: 220px;
         max-width: 360px;
         padding: 8px 10px;
-        border: 1px solid #d7e3ef;
+        border: 1px solid var(--pf-line);
         border-radius: 10px;
         background: rgba(255, 255, 255, 0.97);
         box-shadow: var(--pf-shadow-ambient);
-        color: #33526f;
+        color: var(--pf-text-primary);
         pointer-events: auto;
         transform: translateX(-50%);
       }
@@ -1566,20 +1860,20 @@
         width: 38px;
         height: 30px;
         padding: 2px;
-        border: 1px solid #d7e1ec;
+        border: 1px solid var(--pf-line);
         border-radius: 8px;
         background: #fff;
       }
       .text-style-label {
         font-size: 12px;
         font-weight: 600;
-        color: #3a5068;
+        color: var(--pf-text-primary);
       }
       .text-style-value {
         min-width: 24px;
         font-size: 12px;
         font-variant-numeric: tabular-nums;
-        color: #33526f;
+        color: var(--pf-text-primary);
       }
       .replace-original {
         margin: 8px 0 12px;
@@ -1588,7 +1882,7 @@
         overflow: auto;
         border-left: 3px solid var(--pf-primary-accent);
         border-radius: 0 8px 8px 0;
-        background: #eef5fd;
+        background: var(--pf-surface-2);
         color: var(--pf-text-primary);
         font-size: 13px;
         line-height: 1.5;
@@ -1605,7 +1899,7 @@
         min-height: 96px;
         padding: 10px 12px;
         resize: vertical;
-        border: 1px solid #d4e2f0;
+        border: 1px solid var(--pf-line);
         border-radius: var(--pf-radius);
         color: var(--pf-text-primary);
         background: var(--pf-neutral-bg);
@@ -1617,7 +1911,7 @@
         bottom: 0;
         background: #fff;
         padding: 12px 16px;
-        border-top: 1px solid #e6edf5;
+        border-top: 1px solid var(--pf-line);
         display: flex;
         gap: 8px;
         justify-content: flex-end;
@@ -1627,7 +1921,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        border: 1px solid #d7e1ec;
+        border: 1px solid var(--pf-line);
         background: var(--pf-neutral-bg);
         color: var(--pf-text-primary);
         padding: 8px 13px;
@@ -1638,15 +1932,15 @@
         font-weight: 600;
       }
       .btn-secondary:hover {
-        background: #eef5fd;
+        background: var(--pf-surface-2);
         border-color: var(--pf-primary-accent);
       }
       .btn-secondary.danger {
         color: var(--pf-error);
-        border-color: #f8d7da;
+        border-color: rgba(var(--danger), 0.3);
       }
       .btn-secondary.danger:hover {
-        background: #fdf3f2;
+        background: rgba(var(--danger), 0.1);
       }
       .note {
         font-size: 11px;
@@ -1668,13 +1962,13 @@
         background: transparent;
       }
       *::-webkit-scrollbar-thumb {
-        background: #c7d5e5;
+        background: var(--brand-slate-300);
         border: 3px solid transparent;
         border-radius: 8px;
         background-clip: content-box;
       }
       *::-webkit-scrollbar-thumb:hover {
-        background: #a7bcd4;
+        background: var(--brand-slate-300);
         background-clip: content-box;
       }
       ::selection {
@@ -1743,7 +2037,7 @@
         white-space: nowrap;
       }
       .sidebar-brand {
-        color: #23415f;
+        color: var(--pf-text-primary);
       }
       .empty-logo {
         display: block;
@@ -1874,6 +2168,15 @@
           z-index: var(--z-editor-sidebar);
           box-shadow: var(--shadow-2);
         }
+        #page-thumbnail-sidebar {
+          position: fixed;
+          right: 0;
+          top: var(--topbar-h);
+          bottom: 0;
+          width: min(220px, 86vw);
+          z-index: var(--z-editor-sidebar);
+          box-shadow: var(--shadow-2);
+        }
       }
       @media (max-width: 640px) {
         :root {
@@ -1948,6 +2251,7 @@
       <!-- Documents -->
       <symbol id="pf-folder" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h3.6l1.7 2H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
       <symbol id="pf-file" viewBox="0 0 24 24"><path d="M7 3.5h6.5L18 8v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M13.5 3.5V8H18M9 12.5h6M9 16h6"/></symbol>
+      <symbol id="pf-thumbnails" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="14" width="7" height="9" rx="1"/><rect x="14" y="14" width="7" height="9" rx="1"/></symbol>
       <symbol id="pf-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></symbol>
       <!-- Page tools -->
       <symbol id="pf-merge" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="11" height="11" rx="2"/><rect x="9.5" y="9.5" width="11" height="11" rx="2"/></symbol>
@@ -1973,6 +2277,21 @@
       <symbol id="pf-edit-text" viewBox="0 0 24 24"><path d="M3.5 5h9M3.5 11h7M3.5 17h5"/><path d="M12 20.5 13 17l6-6a1.8 1.8 0 0 1 2.5 2.5l-6 6Z"/></symbol>
       <symbol id="pf-note" viewBox="0 0 24 24"><path d="M5 5.5h14v9L14.5 19H5Z"/><path d="M14.5 19v-4.5H19"/></symbol>
       <symbol id="pf-sign" viewBox="0 0 24 24"><path d="M4.5 17.5c4 1 5-9 8-9 2 0 1.5 6 3.5 6 1.2 0 1.8-2 1.8-2"/><path d="M4.5 20.5h15"/></symbol>
+      <!-- New editing tools -->
+      <symbol id="pf-shape" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="18" cy="6" r="3"/><path d="M4 20l16-16"/></symbol>
+      <symbol id="pf-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3 3a5 5 0 0 0 7.07-7.07l-1.72-1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3-3a5 5 0 0 0-7.07 7.07l1.71 1.71"/></symbol>
+      <symbol id="pf-redact" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 12h10"/><path d="M12 7v10"/></symbol>
+      <!-- Rich text formatting icons -->
+      <symbol id="pf-bold" viewBox="0 0 24 24"><path d="M6 4h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H6V4Z"/><path d="M6 12h8"/></symbol>
+      <symbol id="pf-italic" viewBox="0 0 24 24"><path d="M10 4h7"/><path d="M7 20h10"/><path d="M14 4v16"/></symbol>
+      <symbol id="pf-underline-text" viewBox="0 0 24 24"><path d="M6 4h12"/><path d="M6 20h12"/><path d="M6 4v16"/></symbol>
+      <symbol id="pf-strikethrough-text" viewBox="0 0 24 24"><path d="M6 12h12"/><path d="M6 4h12"/><path d="M6 20h12"/><path d="M6 4v16"/></symbol>
+      <symbol id="pf-align-left" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/><path d="M3 12h18"/></symbol>
+      <symbol id="pf-align-center" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M3 18h18"/></symbol>
+      <symbol id="pf-align-right" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M3 18h18"/></symbol>
+      <symbol id="pf-align-justify" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></symbol>
+      <symbol id="pf-eraser" viewBox="0 0 24 24"><path d="M20 4 6.5 17.5 3 21l3.5-3.5L19 5 15.5 1.5Z"/><path d="M21 4l-3 3"/></symbol>
+      <symbol id="pf-format-clear" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/><path d="M3 12h18"/></symbol>
       <!-- Navigation -->
       <symbol id="pf-print" viewBox="0 0 24 24"><path d="M7 9V4.5h10V9"/><rect x="4.5" y="9" width="15" height="6.5" rx="1.5"/><path d="M7 15.5h10V20H7Z"/></symbol>
       <symbol id="pf-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -2175,6 +2494,12 @@
               </div>
             </div>
 
+            <div class="tool-group" role="group" aria-label="Thumbnails">
+              <button class="tool-btn" id="btn-thumbnails" type="button" title="Page thumbnails (Ctrl+Shift+T)" disabled>
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-thumbnails"></use></svg><span class="label">Thumbnails</span>
+              </button>
+            </div>
+
             <div class="tool-group" role="group" aria-label="Document">
               <button class="tool-btn" id="btn-set-background" type="button" title="Set page background" disabled>
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-background"></use></svg><span class="label">Background</span>
@@ -2236,7 +2561,7 @@
           <footer id="statusbar">
             <div>Page <strong id="page-current">0</strong> of <strong id="page-total">0</strong></div>
             <div id="mode-indicator" aria-live="polite">View mode</div>
-            <div id="status-hint">Ctrl+O open · Ctrl+S save · Ctrl+F search · Ctrl+E editor</div>
+            <div id="status-hint">Ctrl+O open · Ctrl+S save · Ctrl+F search · Ctrl+E editor · Ctrl+Shift+T thumbnails</div>
             <div id="status-text">Ready</div>
           </footer>
         </section>
@@ -2268,6 +2593,15 @@
               <button class="tool-btn" id="tool-draw" type="button" disabled title="Draw freehand">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-draw"></use></svg><span class="label">Draw</span>
               </button>
+              <button class="tool-btn" id="tool-shape" type="button" disabled title="Add shapes (rect, ellipse, line, arrow)">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-shape"></use></svg><span class="label">Shape</span>
+              </button>
+              <button class="tool-btn" id="tool-link" type="button" disabled title="Add link">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-link"></use></svg><span class="label">Link</span>
+              </button>
+              <button class="tool-btn" id="tool-redact" type="button" disabled title="Redact text (permanently remove)">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-redact"></use></svg><span class="label">Redact</span>
+              </button>
             </div>
           </div>
 
@@ -2292,7 +2626,7 @@
           <div class="editor-sidebar-section">
             <div class="editor-sidebar-group">Insert</div>
             <div class="editor-tool-grid" role="group" aria-label="Insert tools">
-              <button class="tool-btn" id="tool-image" type="button" disabled title="Add image to page">
+              <button class="tool-btn" id="tool-image" type="button" disabled title="Add image to page (Shift+Click for multiple)">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-image"></use></svg><span class="label">Image</span>
               </button>
             </div>
@@ -2359,10 +2693,79 @@
             <div class="editor-sidebar-note">Tip: select text, then highlight/underline. Text tool supports Unicode/Bangla.</div>
           </div>
 
+          <div class="editor-sidebar-section" id="group-freetext-format" hidden>
+            <div class="editor-sidebar-group">Freetext formatting</div>
+            <div class="freetext-toolbar" role="toolbar" aria-label="Freetext formatting">
+              <div class="freetext-format-row">
+                <button class="format-btn" id="fmt-bold" type="button" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-bold"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-italic" type="button" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-italic"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-underline" type="button" title="Underline (Ctrl+U)" aria-label="Underline" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-underline-text"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-strikethrough" type="button" title="Strikethrough" aria-label="Strikethrough" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-strikethrough-text"></use></svg>
+                </button>
+              </div>
+              <div class="freetext-format-sep"></div>
+              <div class="freetext-format-row">
+                <button class="format-btn" id="fmt-align-left" type="button" title="Align left" aria-label="Align left" aria-pressed="true">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-align-left"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-align-center" type="button" title="Align center" aria-label="Align center" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-align-center"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-align-right" type="button" title="Align right" aria-label="Align right" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-align-right"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-align-justify" type="button" title="Align justify" aria-label="Align justify" aria-pressed="false">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-align-justify"></use></svg>
+                </button>
+              </div>
+              <div class="freetext-format-sep"></div>
+              <div class="freetext-format-row">
+                <label class="text-style-label" for="freetext-size">Size</label>
+                <input type="range" id="freetext-size" min="8" max="72" step="1" value="14" aria-label="Freetext size" />
+                <span class="text-style-value" id="freetext-size-value">14</span>
+                <label class="text-style-label" for="freetext-color">Color</label>
+                <input type="color" id="freetext-color" value="#000000" aria-label="Freetext color" />
+              </div>
+              <div class="freetext-format-row">
+                <label class="text-style-label" for="freetext-bg">Background</label>
+                <input type="color" id="freetext-bg" value="#FFFFCC" aria-label="Freetext background color" />
+                <button class="format-btn" id="fmt-clear-bg" type="button" title="Clear background" aria-label="Clear background">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-eraser"></use></svg>
+                </button>
+                <button class="format-btn" id="fmt-clear-format" type="button" title="Clear all formatting" aria-label="Clear all formatting">
+                  <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-format-clear"></use></svg>
+                </button>
+              </div>
+            </div>
+            <div class="editor-sidebar-note">Rich text formatting applies to the active freetext annotation. Select text inside the note first.</div>
+          </div>
+
           <div class="editor-sidebar-section editor-sidebar-status">
             <div class="editor-sidebar-group">Active tool</div>
             <div id="editor-active-tool" class="editor-active-tool">Select</div>
             <div class="editor-sidebar-kbd">Ctrl+E View/Editor · Ctrl+S Save</div>
+          </div>
+        </aside>
+
+        <aside id="page-thumbnail-sidebar" aria-label="Page thumbnails" hidden>
+          <div class="thumbnail-sidebar-header">
+            <div class="thumbnail-sidebar-title-row">
+              <span class="thumbnail-sidebar-title">Page thumbnails</span>
+              <span class="thumbnail-sidebar-badge">PAGES</span>
+            </div>
+            <span class="thumbnail-sidebar-sub" lang="bn">পৃষ্ঠা নতুন ক্রমে সাজান</span>
+          </div>
+          <div class="thumbnail-list" id="thumbnail-list" role="list" aria-label="Page thumbnails"></div>
+          <div class="thumbnail-actions">
+            <button class="btn-secondary" id="btn-apply-reorder" type="button" disabled>Apply new order</button>
+            <button class="btn-secondary" id="btn-reset-reorder" type="button" disabled>Reset</button>
           </div>
         </aside>
       </div>

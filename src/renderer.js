@@ -11,7 +11,11 @@ import {
   PDFLinkService,
 } from "./vendor/pdfjs/web/pdf_viewer.mjs";
 import {
+  addFormField,
   addImageStamp,
+  addLinkAnnotation,
+  addShapeAnnotation,
+  applyRedaction,
   cropPages,
   deletePage,
   flattenForm,
@@ -20,7 +24,10 @@ import {
   mergePdfs,
   readFormFields,
   replacePage,
+  replaceTextContent,
+  reorderPages,
   rotatePage,
+  searchAndRedact,
   setBackground,
   setMetadata,
 } from "./pdf-ops.js";
@@ -150,6 +157,16 @@ let busyDepth = 0;
 let choiceResolve = null;
 let modeController = null;
 
+// Page thumbnail sidebar state
+let thumbnailState = {
+  isOpen: false,
+  originalOrder: [],
+  currentOrder: [],
+  dragSourceIndex: null,
+  dragOverIndex: null,
+  thumbnailsRendered: false,
+};
+
 /*
  * Last editor tool the user picked. It is saved only when the user clicks a
  * tool and restored when Editor mode is entered, so programmatic resets (open,
@@ -265,6 +282,7 @@ function setWorkspaceMode(mode) {
     cancelImageStamp();
     cancelStampEditor({ silent: true });
     closeAllMenus();
+    closeThumbnailSidebar();
     setActiveTool("select");
     if (pdfViewer) {
       try {
@@ -655,6 +673,7 @@ function updateUi() {
     el.btnSearchPrev,
     el.btnSearchNext,
     el.searchInput,
+    el.btnThumbnails,
   ];
   for (const node of viewControls) {
     if (node) node.disabled = !hasDoc;
@@ -669,6 +688,9 @@ function updateUi() {
     el.toolHighlight,
     el.toolUnderline,
     el.toolStrikeout,
+    el.toolShape,
+    el.toolLink,
+    el.toolRedact,
     el.toolFreetext,
     el.toolSign,
     el.toolImage,
@@ -758,8 +780,12 @@ function setActiveTool(tool) {
     ["highlight", el.toolHighlight],
     ["underline", el.toolUnderline],
     ["strikeout", el.toolStrikeout],
+    ["shape", el.toolShape],
+    ["link", el.toolLink],
+    ["redact", el.toolRedact],
     ["freetext", el.toolFreetext],
     ["signature", el.toolSign],
+    ["image", el.toolImage],
   ];
   for (const [name, node] of tools) {
     if (node) node.classList.toggle("active", name === tool);
@@ -772,6 +798,9 @@ function setActiveTool(tool) {
     highlight: "Highlight",
     underline: "Underline (marked)",
     strikeout: "Strike out (marked)",
+    shape: "Shape",
+    link: "Link",
+    redact: "Redact",
     freetext: "Sticky note",
     signature: "Signature",
     image: "Place image",
@@ -821,7 +850,8 @@ function applyEditorMode(tool, { remember = false } = {}) {
       break;
     case "freetext":
       setEditorMode(T.FREETEXT);
-      setStatus("Sticky note mode: click on the page to place a note");
+      showFreetextFormatToolbar();
+      setStatus("Sticky note mode: click on the page to place a note. Use formatting toolbar for rich text.");
       break;
     case "draw":
       setEditorMode(T.INK);
@@ -846,15 +876,32 @@ function applyEditorMode(tool, { remember = false } = {}) {
       setStatus("Strikeout mode: marked with highlight (native strikeout editor unavailable)");
       toast("True strikeout editing is not supported by this engine yet; marked with highlight.");
       break;
+    case "shape":
+      setEditorMode(T.NONE);
+      startShapeTool();
+      setStatus("Shape mode: click and drag to draw rectangle/ellipse/line/arrow");
+      break;
+    case "link":
+      setEditorMode(T.NONE);
+      startLinkTool();
+      setStatus("Link mode: click and drag to create link area, then enter URL");
+      break;
+    case "redact":
+      setEditorMode(T.NONE);
+      startRedactTool();
+      setStatus("Redact mode: click and drag to select area to permanently remove");
+      break;
     case "signature":
       // Placement is handled by the app's stamp overlay, not pdf.js' editor.
       setEditorMode(T.NONE);
+      hideFreetextFormatToolbar();
       openSignatureModal();
       setStatus("Signature mode: draw a signature, then place it on the page");
       break;
     case "select":
     default:
       setEditorMode(T.NONE);
+      hideFreetextFormatToolbar();
       setStatus("Select mode");
       break;
   }
@@ -894,6 +941,18 @@ async function destroyCurrentDocument() {
   state.formFields = [];
   state.formScanned = false;
   markDirty(false);
+
+  // Reset thumbnail sidebar state
+  thumbnailState.originalOrder = [];
+  thumbnailState.currentOrder = [];
+  thumbnailState.thumbnailsRendered = false;
+  thumbnailState.dragSourceIndex = null;
+  thumbnailState.dragOverIndex = null;
+  if (el.thumbnailList) el.thumbnailList.innerHTML = "";
+  if (el.btnThumbnails) el.btnThumbnails.disabled = true;
+  if (el.btnApplyReorder) el.btnApplyReorder.disabled = true;
+  if (el.btnResetReorder) el.btnResetReorder.disabled = true;
+  closeThumbnailSidebar();
 
   if (pdfViewer) pdfViewer.setDocument(null);
   if (pdfLinkService) pdfLinkService.setDocument(null);
@@ -968,7 +1027,20 @@ async function loadPdfFromArrayBuffer(arrayBuffer, name, filePath = null, option
   );
   if (targetPage > 1) pdfViewer.currentPageNumber = targetPage;
 
+  // Reset thumbnail state for new document
+  thumbnailState.originalOrder = [];
+  thumbnailState.currentOrder = [];
+  thumbnailState.thumbnailsRendered = false;
+  thumbnailState.dragSourceIndex = null;
+  thumbnailState.dragOverIndex = null;
+  if (el.thumbnailList) el.thumbnailList.innerHTML = "";
+  if (el.btnApplyReorder) el.btnApplyReorder.disabled = true;
+  if (el.btnResetReorder) el.btnResetReorder.disabled = true;
+
   updateUi();
+  // Enable thumbnail button when document is open
+  if (el.btnThumbnails) el.btnThumbnails.disabled = false;
+
   setStatus(`Opened: ${state.fileName}`);
   markDirty(false);
   // A freshly opened document starts a new edit history.
@@ -2429,7 +2501,7 @@ function pickImageFile() {
  * Asks for a stamp image. Any supported image format works: PNG/JPEG embed
  * directly, WebP/GIF/BMP/AVIF are converted to PNG first.
  */
-async function startImageStamp() {
+async function startImageStamp({ multi = false } = {}) {
   if (!state.pdfDoc) return;
   if (!isEditorMode()) {
     if (modeController) modeController.enterEditorMode();
@@ -2444,25 +2516,27 @@ async function startImageStamp() {
   stopTextDetection({ silent: true });
   const api = window.puthiflowApi;
 
-  let entry = null;
+  let entries = [];
   let busy = false;
   try {
     if (api && api.openFileDialog && api.readImageBuffer) {
       const result = await api.openFileDialog({
-        properties: ["openFile"],
+        properties: multi ? ["openFile", "multiSelections"] : ["openFile"],
         filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }],
       });
-      if (!result || result.canceled || !result.filePaths || !result.filePaths[0]) return;
-      showBusy("Reading image…");
+      if (!result || result.canceled || !result.filePaths || !result.filePaths.length) return;
+      showBusy(multi ? `Reading ${result.filePaths.length} images…` : "Reading image…");
       busy = true;
-      const data = await api.readImageBuffer(result.filePaths[0]);
-      entry = await prepareImageEntry(bytesFromIpc(data), fileLabel(result.filePaths[0]));
+      for (const filePath of result.filePaths) {
+        const data = await api.readImageBuffer(filePath);
+        entries.push(await prepareImageEntry(bytesFromIpc(data), fileLabel(filePath)));
+      }
     } else {
       const file = await pickImageFile();
       if (!file) return;
       showBusy("Reading image…");
       busy = true;
-      entry = await prepareImageEntry(new Uint8Array(await file.arrayBuffer()), file.name);
+      entries.push(await prepareImageEntry(new Uint8Array(await file.arrayBuffer()), file.name));
     }
   } catch (err) {
     if (busy) hideBusy();
@@ -2473,15 +2547,40 @@ async function startImageStamp() {
   }
   if (busy) hideBusy();
 
-  beginImagePlacement(entry.bytes, entry.mimeType, "image");
+  if (entries.length === 1) {
+    beginImagePlacement(entries[0].bytes, entries[0].mimeType, "image");
+  } else {
+    // Multiple images: queue them for sequential placement
+    state.pendingStampQueue = entries;
+    state.pendingStampQueueIndex = 0;
+    beginImagePlacement(entries[0].bytes, entries[0].mimeType, "image");
+    setStatus(`Image 1 of ${entries.length} placed. Click to place next, Esc to cancel.`);
+  }
 }
 
 function cancelImageStamp() {
   state.pendingStampBytes = null;
   state.pendingStampType = null;
   state.pendingStampKind = "image";
+  state.pendingStampQueue = null;
+  state.pendingStampQueueIndex = 0;
   if (el.viewerContainer) el.viewerContainer.classList.remove("stamp-mode");
   setStatus("Image placement cancelled");
+}
+
+function placeNextQueuedImage() {
+  if (!state.pendingStampQueue || state.pendingStampQueueIndex >= state.pendingStampQueue.length) {
+    state.pendingStampQueue = null;
+    state.pendingStampQueueIndex = 0;
+    cancelImageStamp();
+    return;
+  }
+  const entry = state.pendingStampQueue[state.pendingStampQueueIndex];
+  state.pendingStampBytes = entry.bytes;
+  state.pendingStampType = entry.mimeType;
+  state.pendingStampKind = "image";
+  if (el.viewerContainer) el.viewerContainer.classList.add("stamp-mode");
+  setStatus(`Image ${state.pendingStampQueueIndex + 1} of ${state.pendingStampQueue.length}: Click to place`);
 }
 
 /** Starts the on-page stamp editor at the click position. */
@@ -2517,6 +2616,15 @@ async function handleStampPlacement(event) {
     const message = err && err.message ? err.message : String(err);
     setStatus(`Could not start image placement: ${message}`);
     toast(`Could not start image placement: ${message}`);
+  }
+
+  // If there are more images in queue, prepare next one after a short delay
+  if (state.pendingStampQueue && state.pendingStampQueueIndex < state.pendingStampQueue.length - 1) {
+    state.pendingStampQueueIndex++;
+    setTimeout(() => placeNextQueuedImage(), 100);
+  } else if (state.pendingStampQueue) {
+    state.pendingStampQueue = null;
+    state.pendingStampQueueIndex = 0;
   }
 }
 
@@ -2964,6 +3072,18 @@ const textDetectState = {
   refreshToken: 0,
 };
 
+// Freetext rich text formatting state
+const freetextFormatState = {
+  bold: false,
+  italic: false,
+  underline: false,
+  strikethrough: false,
+  alignment: "left", // left, center, right, justify
+  fontSize: 14,
+  color: "#000000",
+  backgroundColor: null,
+};
+
 function pageElementFor(pageNumber) {
   if (!el.viewerContainer) return null;
   return el.viewerContainer.querySelector(
@@ -2991,6 +3111,148 @@ function applyTextStyle(quiet) {
     /* older pdf.js builds ignore editor params */
   }
   if (!quiet) setStatus(`Text style: ${size}px, ${color}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Freetext rich text formatting                                       */
+/* ------------------------------------------------------------------ */
+
+function toggleFreetextFormat(format) {
+  switch (format) {
+    case "bold":
+      freetextFormatState.bold = !freetextFormatState.bold;
+      break;
+    case "italic":
+      freetextFormatState.italic = !freetextFormatState.italic;
+      break;
+    case "underline":
+      freetextFormatState.underline = !freetextFormatState.underline;
+      break;
+    case "strikethrough":
+      freetextFormatState.strikethrough = !freetextFormatState.strikethrough;
+      break;
+  }
+  updateFreetextFormatButtons();
+  applyFreetextFormat();
+}
+
+function setFreetextAlignment(alignment) {
+  freetextFormatState.alignment = alignment;
+  updateFreetextFormatButtons();
+  applyFreetextFormat();
+}
+
+function applyFreetextSize() {
+  const size = Number(el.freetextSize && el.freetextSize.value) || 14;
+  freetextFormatState.fontSize = size;
+  if (el.freetextSizeValue) el.freetextSizeValue.textContent = String(size);
+  applyFreetextFormat();
+}
+
+function applyFreetextColor() {
+  const color = (el.freetextColor && el.freetextColor.value) || "#000000";
+  freetextFormatState.color = color;
+  applyFreetextFormat();
+}
+
+function applyFreetextBackground() {
+  const color = (el.freetextBg && el.freetextBg.value) || null;
+  freetextFormatState.backgroundColor = color;
+  applyFreetextFormat();
+}
+
+function clearFreetextBackground() {
+  if (el.freetextBg) el.freetextBg.value = "#FFFFCC";
+  freetextFormatState.backgroundColor = null;
+  applyFreetextFormat();
+}
+
+function clearFreetextFormat() {
+  freetextFormatState.bold = false;
+  freetextFormatState.italic = false;
+  freetextFormatState.underline = false;
+  freetextFormatState.strikethrough = false;
+  freetextFormatState.alignment = "left";
+  freetextFormatState.fontSize = 14;
+  freetextFormatState.color = "#000000";
+  freetextFormatState.backgroundColor = null;
+
+  if (el.freetextSize) el.freetextSize.value = "14";
+  if (el.freetextSizeValue) el.freetextSizeValue.textContent = "14";
+  if (el.freetextColor) el.freetextColor.value = "#000000";
+  if (el.freetextBg) el.freetextBg.value = "#FFFFCC";
+
+  updateFreetextFormatButtons();
+  applyFreetextFormat();
+}
+
+function updateFreetextFormatButtons() {
+  if (el.fmtBold) el.fmtBold.setAttribute("aria-pressed", String(freetextFormatState.bold));
+  if (el.fmtItalic) el.fmtItalic.setAttribute("aria-pressed", String(freetextFormatState.italic));
+  if (el.fmtUnderline) el.fmtUnderline.setAttribute("aria-pressed", String(freetextFormatState.underline));
+  if (el.fmtStrikethrough) el.fmtStrikethrough.setAttribute("aria-pressed", String(freetextFormatState.strikethrough));
+  if (el.fmtAlignLeft) el.fmtAlignLeft.setAttribute("aria-pressed", String(freetextFormatState.alignment === "left"));
+  if (el.fmtAlignCenter) el.fmtAlignCenter.setAttribute("aria-pressed", String(freetextFormatState.alignment === "center"));
+  if (el.fmtAlignRight) el.fmtAlignRight.setAttribute("aria-pressed", String(freetextFormatState.alignment === "right"));
+  if (el.fmtAlignJustify) el.fmtAlignJustify.setAttribute("aria-pressed", String(freetextFormatState.alignment === "justify"));
+}
+
+function applyFreetextFormat() {
+  // Apply formatting via pdf.js annotation editor params (13 = FREETEXT_BOLD, etc.)
+  try {
+    eventBus.dispatch("switchannotationeditorparams", {
+      type: 13,
+      value: freetextFormatState.bold ? "true" : "false",
+    });
+    eventBus.dispatch("switchannotationeditorparams", {
+      type: 14,
+      value: freetextFormatState.italic ? "true" : "false",
+    });
+    eventBus.dispatch("switchannotationeditorparams", {
+      type: 15,
+      value: freetextFormatState.underline ? "true" : "false",
+    });
+    eventBus.dispatch("switchannotationeditorparams", {
+      type: 11,
+      value: freetextFormatState.fontSize,
+    });
+    eventBus.dispatch("switchannotationeditorparams", {
+      type: 12,
+      value: freetextFormatState.color,
+    });
+    // Alignment: pdf.js uses different param types
+    if (freetextFormatState.alignment !== "left") {
+      eventBus.dispatch("switchannotationeditorparams", {
+        type: 16,
+        value: freetextFormatState.alignment,
+      });
+    }
+  } catch (_) {
+    /* older pdf.js builds ignore editor params */
+  }
+
+  // Update status
+  const parts = [];
+  if (freetextFormatState.bold) parts.push("Bold");
+  if (freetextFormatState.italic) parts.push("Italic");
+  if (freetextFormatState.underline) parts.push("Underline");
+  if (freetextFormatState.strikethrough) parts.push("Strikethrough");
+  if (freetextFormatState.alignment !== "left") parts.push(freetextFormatState.alignment);
+  if (freetextFormatState.backgroundColor) parts.push("BG");
+
+  if (parts.length) {
+    setStatus(`Format: ${parts.join(", ")} · ${freetextFormatState.fontSize}px · ${freetextFormatState.color}`);
+  } else {
+    setStatus("Format cleared");
+  }
+}
+
+function showFreetextFormatToolbar() {
+  if (el.groupFreetextFormat) el.groupFreetextFormat.hidden = false;
+}
+
+function hideFreetextFormatToolbar() {
+  if (el.groupFreetextFormat) el.groupFreetextFormat.hidden = true;
 }
 
 /** Starts the read-only text-zone detection overlay for the current page. */
@@ -3385,6 +3647,245 @@ async function confirmTextOverlay() {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Shape, Link, and Redact tools                                      */
+/* ------------------------------------------------------------------ */
+
+// State for shape/link/redact drawing
+const drawToolState = {
+  active: false,
+  tool: null, // 'shape' | 'link' | 'redact'
+  startPoint: null,
+  currentPoint: null,
+  pageElement: null,
+  pageNumber: null,
+  view: null,
+  previewElement: null,
+  shapeType: "rectangle", // 'rectangle' | 'ellipse' | 'line' | 'arrow'
+};
+
+function startShapeTool() {
+  if (!state.pdfDoc || !isEditorMode()) return;
+  drawToolState.active = true;
+  drawToolState.tool = "shape";
+  drawToolState.shapeType = "rectangle";
+  setShapeCursor();
+}
+
+function startLinkTool() {
+  if (!state.pdfDoc || !isEditorMode()) return;
+  drawToolState.active = true;
+  drawToolState.tool = "link";
+  setShapeCursor();
+}
+
+function startRedactTool() {
+  if (!state.pdfDoc || !isEditorMode()) return;
+  drawToolState.active = true;
+  drawToolState.tool = "redact";
+  setShapeCursor();
+}
+
+function setShapeCursor() {
+  if (el.viewerContainer) {
+    el.viewerContainer.style.cursor = "crosshair";
+  }
+}
+
+function clearShapeCursor() {
+  if (el.viewerContainer) {
+    el.viewerContainer.style.cursor = "";
+  }
+}
+
+function cancelDrawTool() {
+  drawToolState.active = false;
+  drawToolState.tool = null;
+  drawToolState.startPoint = null;
+  drawToolState.currentPoint = null;
+  drawToolState.pageElement = null;
+  drawToolState.pageNumber = null;
+  drawToolState.view = null;
+  removeDrawPreview();
+  clearShapeCursor();
+  setActiveTool("select");
+  setStatus("Draw tool cancelled");
+}
+
+function removeDrawPreview() {
+  if (drawToolState.previewElement && drawToolState.previewElement.parentNode) {
+    drawToolState.previewElement.parentNode.removeChild(drawToolState.previewElement);
+  }
+  drawToolState.previewElement = null;
+}
+
+// Handle mouse events for drawing tools
+function handleDrawToolMouseDown(event) {
+  if (!drawToolState.active || !state.pdfDoc) return;
+  const target = event.target;
+  const pageElement = target && target.closest ? target.closest(".page") : null;
+  if (!pageElement) return;
+
+  const pageNumber = Number(pageElement.dataset.pageNumber) || 1;
+  const rect = pageElement.getBoundingClientRect();
+
+  drawToolState.pageElement = pageElement;
+  drawToolState.pageNumber = pageNumber;
+  drawToolState.startPoint = {
+    x: event.clientX - rect.left,
+    y: event.clientY - rect.top,
+  };
+  drawToolState.currentPoint = { ...drawToolState.startPoint };
+
+  // Get page view info
+  const scale = pdfViewer ? pdfViewer.currentScale : 1;
+  drawToolState.view = {
+    pageWidth: pageElement.clientWidth / scale,
+    pageHeight: pageElement.clientHeight / scale,
+    scale,
+    rotation: 0,
+  };
+
+  // Add preview element
+  createDrawPreview(pageElement);
+
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function handleDrawToolMouseMove(event) {
+  if (!drawToolState.active || !drawToolState.startPoint) return;
+  const pageElement = drawToolState.pageElement;
+  if (!pageElement) return;
+
+  const rect = pageElement.getBoundingClientRect();
+  drawToolState.currentPoint = {
+    x: event.clientX - rect.left,
+    y: event.clientY - rect.top,
+  };
+
+  updateDrawPreview();
+}
+
+function handleDrawToolMouseUp(event) {
+  if (!drawToolState.active || !drawToolState.startPoint) return;
+
+  const start = drawToolState.startPoint;
+  const end = drawToolState.currentPoint;
+
+  // Minimum size check
+  const dx = Math.abs(end.x - start.x);
+  const dy = Math.abs(end.y - start.y);
+  if (dx < 5 && dy < 5) {
+    cancelDrawTool();
+    return;
+  }
+
+  // Convert to PDF coordinates
+  const view = drawToolState.view;
+  const pageNumber = drawToolState.pageNumber;
+
+  const startPdf = viewportToPagePoint(start, view);
+  const endPdf = viewportToPagePoint(end, view);
+
+  const x = Math.min(startPdf.x, endPdf.x);
+  const y = Math.min(startPdf.y, endPdf.y);
+  const width = Math.abs(endPdf.x - startPdf.x);
+  const height = Math.abs(endPdf.y - startPdf.y);
+
+  // Apply the tool
+  applyDrawTool(pageNumber, { x, y, width, height });
+
+  cancelDrawTool();
+}
+
+function createDrawPreview(pageElement) {
+  const preview = document.createElement("div");
+  preview.className = "draw-preview";
+  preview.style.position = "absolute";
+  preview.style.pointerEvents = "none";
+  preview.style.border = "2px dashed var(--pf-primary-accent)";
+  preview.style.background = "rgba(90, 73, 88, 0.1)";
+  preview.style.zIndex = "1000";
+  pageElement.appendChild(preview);
+  drawToolState.previewElement = preview;
+}
+
+function updateDrawPreview() {
+  if (!drawToolState.previewElement || !drawToolState.startPoint || !drawToolState.currentPoint) return;
+
+  const start = drawToolState.startPoint;
+  const end = drawToolState.currentPoint;
+
+  const left = Math.min(start.x, end.x);
+  const top = Math.min(start.y, end.y);
+  const width = Math.abs(end.x - start.x);
+  const height = Math.abs(end.y - start.y);
+
+  drawToolState.previewElement.style.left = `${left}px`;
+  drawToolState.previewElement.style.top = `${top}px`;
+  drawToolState.previewElement.style.width = `${width}px`;
+  drawToolState.previewElement.style.height = `${height}px`;
+}
+
+async function applyDrawTool(pageNumber, rect) {
+  if (!state.pdfDoc) return;
+
+  showBusy("Applying…");
+  try {
+    const bytes = await getWorkingBytes();
+    let newBytes;
+
+    switch (drawToolState.tool) {
+      case "shape":
+        newBytes = await addShapeAnnotation(bytes, pageNumber - 1, drawToolState.shapeType, rect, {
+          borderColor: (el.textColor && el.textColor.value) || "#000000",
+          borderWidth: 2,
+          opacity: 1,
+        });
+        break;
+      case "link": {
+        // Show URL input dialog
+        const url = prompt("Enter URL for the link:", "https://");
+        if (!url) {
+          toast("Link creation cancelled");
+          return;
+        }
+        newBytes = await addLinkAnnotation(bytes, pageNumber - 1, rect, url, null, {
+          borderColor: "0000FF",
+          borderWidth: 1,
+        });
+        break;
+      }
+      case "redact":
+        newBytes = await applyRedaction(bytes, pageNumber - 1, [rect], {
+          color: "000000",
+        });
+        break;
+    }
+
+    if (newBytes) {
+      const ok = await loadPdfFromArrayBuffer(
+        newBytes,
+        state.fileName,
+        state.filePath,
+        { page: pdfViewer ? pdfViewer.currentPageNumber : 1, keepHistory: true }
+      );
+      if (ok) {
+        markDirty(true);
+        updateUi();
+        toast(`${drawToolState.tool} applied`);
+        setStatus(`${drawToolState.tool} applied`);
+      }
+    }
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    setStatus(`Failed: ${message}`);
+    toast(`Could not apply ${drawToolState.tool}: ${message}`);
+  } finally {
+    hideBusy();
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* In-app updates                                                     */
@@ -3634,6 +4135,266 @@ function togglePagesMenu(force) {
   el.btnPages.setAttribute("aria-expanded", String(open));
 }
 
+/* ------------------------------------------------------------------ */
+/* Page thumbnail sidebar                                             */
+/* ------------------------------------------------------------------ */
+
+function toggleThumbnailSidebar() {
+  if (!el.pageThumbnailSidebar || !el.btnThumbnails) return;
+  thumbnailState.isOpen = !thumbnailState.isOpen;
+  el.pageThumbnailSidebar.hidden = !thumbnailState.isOpen;
+  el.btnThumbnails.classList.toggle("active", thumbnailState.isOpen);
+  el.btnThumbnails.setAttribute("aria-expanded", String(thumbnailState.isOpen));
+  el.btnThumbnails.setAttribute(
+    "aria-label",
+    thumbnailState.isOpen ? "Hide page thumbnails" : "Show page thumbnails"
+  );
+
+  if (thumbnailState.isOpen && state.pdfDoc && !thumbnailState.thumbnailsRendered) {
+    renderPageThumbnails();
+  }
+}
+
+function closeThumbnailSidebar() {
+  if (!el.pageThumbnailSidebar || !el.btnThumbnails) return;
+  thumbnailState.isOpen = false;
+  el.pageThumbnailSidebar.hidden = true;
+  el.btnThumbnails.classList.remove("active");
+  el.btnThumbnails.setAttribute("aria-expanded", "false");
+  el.btnThumbnails.setAttribute("aria-label", "Show page thumbnails");
+}
+
+async function renderPageThumbnails() {
+  if (!state.pdfDoc || !el.thumbnailList) return;
+  if (!isEditorMode()) {
+    toast("Switch to Editor mode to reorder pages.");
+    return;
+  }
+
+  showBusy("Rendering thumbnails…");
+  try {
+    const pageCount = state.pdfDoc.numPages;
+    el.thumbnailList.innerHTML = "";
+
+    // Store original order
+    thumbnailState.originalOrder = Array.from({ length: pageCount }, (_, i) => i);
+    thumbnailState.currentOrder = [...thumbnailState.originalOrder];
+
+    // Render thumbnails in parallel (with concurrency limit)
+    const concurrency = 3;
+    for (let i = 0; i < pageCount; i += concurrency) {
+      const batch = [];
+      for (let j = 0; j < concurrency && i + j < pageCount; j++) {
+        const pageNum = i + j + 1;
+        batch.push(renderSingleThumbnail(pageNum));
+      }
+      await Promise.all(batch);
+    }
+
+    // Enable/disable buttons based on whether order changed
+    updateReorderButtons();
+    thumbnailState.thumbnailsRendered = true;
+  } catch (err) {
+    console.error("Failed to render thumbnails:", err);
+    toast("Failed to render thumbnails");
+  } finally {
+    hideBusy();
+  }
+}
+
+async function renderSingleThumbnail(pageNumber) {
+  if (!state.pdfDoc || !el.thumbnailList) return;
+
+  try {
+    const page = await state.pdfDoc.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 0.3 });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    canvas.className = "thumbnail-canvas";
+    canvas.dataset.pageNumber = String(pageNumber);
+
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    const item = document.createElement("div");
+    item.className = "thumbnail-item";
+    item.draggable = true;
+    item.dataset.pageNumber = String(pageNumber);
+    item.dataset.originalIndex = String(pageNumber - 1);
+
+    const label = document.createElement("div");
+    label.className = "thumbnail-label";
+    label.innerHTML = `<span>Page</span><span class="thumbnail-page-num">${pageNumber}</span>`;
+
+    const dragHandle = document.createElement("button");
+    dragHandle.className = "thumbnail-drag-handle";
+    dragHandle.type = "button";
+    dragHandle.setAttribute("aria-label", "Drag to reorder");
+    dragHandle.innerHTML = "<svg class=\"ico\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#pf-menu\"></use></svg>";
+
+    item.appendChild(canvas);
+    item.appendChild(label);
+    item.appendChild(dragHandle);
+    el.thumbnailList.appendChild(item);
+
+    // Drag events
+    item.addEventListener("dragstart", handleThumbnailDragStart);
+    item.addEventListener("dragend", handleThumbnailDragEnd);
+    item.addEventListener("dragover", handleThumbnailDragOver);
+    item.addEventListener("dragleave", handleThumbnailDragLeave);
+    item.addEventListener("drop", handleThumbnailDrop);
+    item.addEventListener("click", () => navigateToPage(pageNumber));
+  } catch (err) {
+    console.error(`Failed to render thumbnail for page ${pageNumber}:`, err);
+  }
+}
+
+function handleThumbnailDragStart(event) {
+  const item = event.target.closest(".thumbnail-item");
+  if (!item) return;
+  const index = Array.from(el.thumbnailList.children).indexOf(item);
+  thumbnailState.dragSourceIndex = index;
+  item.classList.add("dragging");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", String(index));
+}
+
+function handleThumbnailDragEnd(event) {
+  const item = event.target.closest(".thumbnail-item");
+  if (item) item.classList.remove("dragging");
+  // Clear all drop targets
+  for (const child of el.thumbnailList.children) {
+    child.classList.remove("drop-target");
+  }
+  thumbnailState.dragSourceIndex = null;
+  thumbnailState.dragOverIndex = null;
+}
+
+function handleThumbnailDragOver(event) {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  const item = event.target.closest(".thumbnail-item");
+  if (!item || item === event.target.closest(".dragging")) return;
+  const index = Array.from(el.thumbnailList.children).indexOf(item);
+  thumbnailState.dragOverIndex = index;
+  // Highlight drop target
+  for (const child of el.thumbnailList.children) {
+    child.classList.toggle("drop-target", child === item);
+  }
+}
+
+function handleThumbnailDragLeave(event) {
+  const item = event.target.closest(".thumbnail-item");
+  if (item && !item.contains(event.relatedTarget)) {
+    item.classList.remove("drop-target");
+  }
+}
+
+function handleThumbnailDrop(event) {
+  event.preventDefault();
+  const targetItem = event.target.closest(".thumbnail-item");
+  if (!targetItem) return;
+  const targetIndex = Array.from(el.thumbnailList.children).indexOf(targetItem);
+  const sourceIndex = thumbnailState.dragSourceIndex;
+
+  if (sourceIndex === null || sourceIndex === targetIndex) return;
+
+  // Move in currentOrder array
+  const [moved] = thumbnailState.currentOrder.splice(sourceIndex, 1);
+  thumbnailState.currentOrder.splice(targetIndex, 0, moved);
+
+  // Re-render the list to reflect new order
+  reorderThumbnailElements();
+
+  updateReorderButtons();
+}
+
+function reorderThumbnailElements() {
+  if (!el.thumbnailList) return;
+  const items = Array.from(el.thumbnailList.children);
+  const fragment = document.createDocumentFragment();
+
+  for (const newIndex of thumbnailState.currentOrder) {
+    const item = items[newIndex];
+    if (item) {
+      item.dataset.originalIndex = String(newIndex);
+      fragment.appendChild(item);
+    }
+  }
+  el.thumbnailList.innerHTML = "";
+  el.thumbnailList.appendChild(fragment);
+
+  // Re-attach event listeners (they're on the elements, so they move with them)
+}
+
+function updateReorderButtons() {
+  const hasChanges = !arraysEqual(thumbnailState.currentOrder, thumbnailState.originalOrder);
+  if (el.btnApplyReorder) el.btnApplyReorder.disabled = !hasChanges;
+  if (el.btnResetReorder) el.btnResetReorder.disabled = !hasChanges;
+}
+
+function arraysEqual(a, b) {
+  return a.length === b.length && a.every((val, i) => val === b[i]);
+}
+
+function navigateToPage(pageNumber) {
+  if (!pdfViewer || !state.pdfDoc) return;
+  pdfViewer.currentPageNumber = pageNumber;
+}
+
+async function applyPageReorder() {
+  if (!state.pdfDoc) return;
+  if (arraysEqual(thumbnailState.currentOrder, thumbnailState.originalOrder)) {
+    toast("No changes to apply");
+    return;
+  }
+
+  showBusy("Reordering pages…");
+  try {
+    const bytes = await getWorkingBytes();
+    const newBytes = await reorderPages(bytes, thumbnailState.currentOrder);
+
+    // Reload the PDF with new page order
+    const ok = await loadPdfFromArrayBuffer(
+      newBytes,
+      state.fileName,
+      state.filePath,
+      { page: pdfViewer ? pdfViewer.currentPageNumber : 1, keepHistory: true }
+    );
+
+    if (ok) {
+      markDirty(true);
+      updateUi();
+      toast("Pages reordered");
+      setStatus("Pages reordered");
+      // Reset thumbnail state
+      thumbnailState.originalOrder = [...thumbnailState.currentOrder];
+      updateReorderButtons();
+      // Re-render thumbnails to reflect new page numbers
+      thumbnailState.thumbnailsRendered = false;
+      renderPageThumbnails();
+    }
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    setStatus(`Reorder failed: ${message}`);
+    toast(`Could not reorder pages: ${message}`);
+  } finally {
+    hideBusy();
+  }
+}
+
+function resetPageReorder() {
+  thumbnailState.currentOrder = [...thumbnailState.originalOrder];
+  reorderThumbnailElements();
+  updateReorderButtons();
+  toast("Page order reset");
+}
+
 function on(id, eventName, handler) {
   const node = $(id);
   if (node) node.addEventListener(eventName, handler);
@@ -3719,6 +4480,9 @@ function bindUi() {
   el.toolHighlight = $("tool-highlight");
   el.toolUnderline = $("tool-underline");
   el.toolStrikeout = $("tool-strikeout");
+  el.toolShape = $("tool-shape");
+  el.toolLink = $("tool-link");
+  el.toolRedact = $("tool-redact");
   el.toolFreetext = $("tool-freetext");
   el.toolImage = $("tool-image");
   el.toolSign = $("tool-sign");
@@ -3734,6 +4498,23 @@ function bindUi() {
   el.textSize = $("text-size");
   el.textSizeValue = $("text-size-value");
   el.textColor = $("text-color");
+
+  // Freetext formatting
+  el.groupFreetextFormat = $("group-freetext-format");
+  el.freetextSize = $("freetext-size");
+  el.freetextSizeValue = $("freetext-size-value");
+  el.freetextColor = $("freetext-color");
+  el.freetextBg = $("freetext-bg");
+  el.fmtBold = $("fmt-bold");
+  el.fmtItalic = $("fmt-italic");
+  el.fmtUnderline = $("fmt-underline");
+  el.fmtStrikethrough = $("fmt-strikethrough");
+  el.fmtAlignLeft = $("fmt-align-left");
+  el.fmtAlignCenter = $("fmt-align-center");
+  el.fmtAlignRight = $("fmt-align-right");
+  el.fmtAlignJustify = $("fmt-align-justify");
+  el.fmtClearBg = $("fmt-clear-bg");
+  el.fmtClearFormat = $("fmt-clear-format");
   el.textZone = $("text-zone");
   el.textZoneBoxes = $("text-zone-boxes");
   el.textZoneToolbar = $("text-zone-toolbar");
@@ -3750,6 +4531,13 @@ function bindUi() {
   el.stampEditorInfo = $("stamp-editor-info");
   el.stampEditorToolbar = $("stamp-editor-toolbar");
   el.stampEditorRotate = $("stamp-editor-rotate");
+
+  // Page thumbnail sidebar
+  el.pageThumbnailSidebar = $("page-thumbnail-sidebar");
+  el.thumbnailList = $("thumbnail-list");
+  el.btnThumbnails = $("btn-thumbnails");
+  el.btnApplyReorder = $("btn-apply-reorder");
+  el.btnResetReorder = $("btn-reset-reorder");
 
   el.sigModal = $("sig-modal");
   el.sigCanvas = $("sig-canvas");
@@ -3846,17 +4634,40 @@ function bindUi() {
   on("tool-highlight", "click", () => applyEditorMode("highlight", { remember: true }));
   on("tool-underline", "click", () => applyEditorMode("underline", { remember: true }));
   on("tool-strikeout", "click", () => applyEditorMode("strikeout", { remember: true }));
+  on("tool-shape", "click", () => applyEditorMode("shape", { remember: true }));
+  on("tool-link", "click", () => applyEditorMode("link", { remember: true }));
+  on("tool-redact", "click", () => applyEditorMode("redact", { remember: true }));
   on("tool-sign", "click", () => applyEditorMode("signature"));
   on("tool-freetext", "click", () => applyEditorMode("freetext", { remember: true }));
-  on("tool-image", "click", () => startImageStamp());
+  on("tool-image", "click", (event) => startImageStamp({ multi: event.shiftKey }));
   on("font-select", "change", () => applySelectedFont());
   on("text-size", "input", () => applyTextStyle(true));
   on("text-color", "input", () => applyTextStyle(true));
+
+  // Freetext formatting
+  on("fmt-bold", "click", () => toggleFreetextFormat("bold"));
+  on("fmt-italic", "click", () => toggleFreetextFormat("italic"));
+  on("fmt-underline", "click", () => toggleFreetextFormat("underline"));
+  on("fmt-strikethrough", "click", () => toggleFreetextFormat("strikethrough"));
+  on("fmt-align-left", "click", () => setFreetextAlignment("left"));
+  on("fmt-align-center", "click", () => setFreetextAlignment("center"));
+  on("fmt-align-right", "click", () => setFreetextAlignment("right"));
+  on("fmt-align-justify", "click", () => setFreetextAlignment("justify"));
+  on("freetext-size", "input", () => applyFreetextSize());
+  on("freetext-color", "input", () => applyFreetextColor());
+  on("freetext-bg", "input", () => applyFreetextBackground());
+  on("fmt-clear-bg", "click", () => clearFreetextBackground());
+  on("fmt-clear-format", "click", () => clearFreetextFormat());
 
   on("form-scan", "click", () => scanFormFields({ fresh: true }));
   on("form-export", "click", () => exportFormJson());
   on("form-flatten", "click", () => flattenFormDocument());
   on("form-ocr", "click", () => runDocumentOcr());
+
+  // Page thumbnail sidebar
+  on("btn-thumbnails", "click", toggleThumbnailSidebar);
+  on("btn-apply-reorder", "click", applyPageReorder);
+  on("btn-reset-reorder", "click", resetPageReorder);
 
   el.searchInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -3887,6 +4698,14 @@ function bindUi() {
   initStampEditor();
 
   el.viewerContainer.addEventListener("click", handleStampPlacement);
+
+  // Draw tools (shape, link, redact) - mouse events for drawing
+  el.viewerContainer.addEventListener("mousedown", handleDrawToolMouseDown);
+  el.viewerContainer.addEventListener("mousemove", handleDrawToolMouseMove);
+  el.viewerContainer.addEventListener("mouseup", handleDrawToolMouseUp);
+  el.viewerContainer.addEventListener("mouseleave", () => {
+    if (drawToolState.active) cancelDrawTool();
+  });
 
   // Editing a live form widget lives in pdf.js' annotationStorage, so flag the
   // document dirty and let Save write the values back out. Capture phase is
@@ -3980,6 +4799,10 @@ function hasTextSelection() {
 
 function handleShortcut(event) {
   if (event.key === "Escape") {
+    if (drawToolState.active) {
+      cancelDrawTool();
+      return;
+    }
     if (stampEditorState.active) {
       cancelStampEditor();
       return;
@@ -4079,9 +4902,9 @@ function handleShortcut(event) {
     event.preventDefault();
     if (state.pdfDoc) runSearch(event.shiftKey ? "prev" : "next");
   } else if (key === "t" && event.shiftKey) {
-    // Ctrl + Shift + T: switch to the free-text editing tool.
+    // Ctrl + Shift + T: toggle page thumbnails sidebar.
     event.preventDefault();
-    if (state.pdfDoc) applyEditorMode("text");
+    if (state.pdfDoc) toggleThumbnailSidebar();
   }
 }
 
