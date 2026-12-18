@@ -31,3 +31,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: correctness over budget - if one document alone exceeds the byte cap, baseline + current are kept and the cap is intentionally exceeded rather than losing undo correctness.
 - Validation: `npx jest` 18 suites / 320 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-004 undo coverage and visible controls.
+
+### 2026-12-19 - PR-004: complete undo coverage and visible controls
+- Summary: page reorder and shape/link/redact edits now record undo snapshots through `applyStructuralOp`; Undo/Redo buttons were added to the top bar and wired to the history state. Also fixed a latent race where `cancelDrawTool()` cleared `drawToolState.tool` before the async draw operation read it.
+- Changed areas: `src/renderer.js` (`applyPageReorder`, `applyDrawTool`, `bindUi`), `src/index.html` (undo/redo buttons and sprite symbols), `tests/renderer.test.js` (button-state assertions).
+- Decisions: reuse `applyStructuralOp` instead of duplicating snapshot logic.
+- Validation: `npx jest` 18 suites / 320 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
+- Follow-up: PR-005 needs an owner decision (code-signing certificate vs documented accepted risk).

@@ -817,6 +817,8 @@ describe("page operations", () => {
     click("menu-rotate");
     await flush(12);
     const loadsAfterRotate = mockState.getDocument.mock.calls.length;
+    expect($("btn-undo").disabled).toBe(false);
+    expect($("btn-redo").disabled).toBe(true);
 
     const press = (key, extra = {}) =>
       document.dispatchEvent(
@@ -828,12 +830,16 @@ describe("page operations", () => {
     await flush(12);
     expect(mockState.getDocument.mock.calls.length).toBe(loadsAfterRotate + 1);
     expect($("status-text").textContent).toMatch(/Undo: Rotating page/);
+    expect($("btn-undo").disabled).toBe(true);
+    expect($("btn-redo").disabled).toBe(false);
 
     mockState.nextDoc = makeDoc(2);
     press("y");
     await flush(12);
     expect(mockState.getDocument.mock.calls.length).toBe(loadsAfterRotate + 2);
     expect($("status-text").textContent).toMatch(/Redo: Rotating page/);
+    expect($("btn-undo").disabled).toBe(false);
+    expect($("btn-redo").disabled).toBe(true);
   });
 
   test("structural actions stay disabled without a document", async () => {

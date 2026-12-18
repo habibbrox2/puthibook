@@ -3818,60 +3818,53 @@ function updateDrawPreview() {
 async function applyDrawTool(pageNumber, rect) {
   if (!state.pdfDoc) return;
 
-  showBusy("Applying…");
-  try {
-    const bytes = await getWorkingBytes();
-    let newBytes;
+  // cancelDrawTool() runs right after this call, so capture the tool now:
+  // reading it after an await would always see null.
+  const tool = drawToolState.tool;
+  const shapeType = drawToolState.shapeType;
+  if (!tool) return;
 
-    switch (drawToolState.tool) {
-      case "shape":
-        newBytes = await addShapeAnnotation(bytes, pageNumber - 1, drawToolState.shapeType, rect, {
-          borderColor: (el.textColor && el.textColor.value) || "#000000",
-          borderWidth: 2,
-          opacity: 1,
-        });
-        break;
-      case "link": {
-        // Show URL input dialog
-        const url = prompt("Enter URL for the link:", "https://");
-        if (!url) {
-          toast("Link creation cancelled");
-          return;
-        }
-        newBytes = await addLinkAnnotation(bytes, pageNumber - 1, rect, url, null, {
-          borderColor: "0000FF",
-          borderWidth: 1,
-        });
-        break;
-      }
-      case "redact":
-        newBytes = await applyRedaction(bytes, pageNumber - 1, [rect], {
-          color: "000000",
-        });
-        break;
+  let url = null;
+  if (tool === "link") {
+    url = prompt("Enter URL for the link:", "https://");
+    if (!url) {
+      toast("Link creation cancelled");
+      return;
     }
-
-    if (newBytes) {
-      const ok = await loadPdfFromArrayBuffer(
-        newBytes,
-        state.fileName,
-        state.filePath,
-        { page: pdfViewer ? pdfViewer.currentPageNumber : 1, keepHistory: true }
-      );
-      if (ok) {
-        markDirty(true);
-        updateUi();
-        toast(`${drawToolState.tool} applied`);
-        setStatus(`${drawToolState.tool} applied`);
-      }
-    }
-  } catch (err) {
-    const message = err && err.message ? err.message : String(err);
-    setStatus(`Failed: ${message}`);
-    toast(`Could not apply ${drawToolState.tool}: ${message}`);
-  } finally {
-    hideBusy();
   }
+
+  const label =
+    tool === "shape"
+      ? "Adding shape"
+      : tool === "link"
+        ? "Adding link"
+        : "Applying redaction";
+  await applyStructuralOp(
+    label,
+    async (bytes) => {
+      switch (tool) {
+        case "shape":
+          return addShapeAnnotation(bytes, pageNumber - 1, shapeType, rect, {
+            borderColor: (el.textColor && el.textColor.value) || "#000000",
+            borderWidth: 2,
+            opacity: 1,
+          });
+        case "link":
+          return addLinkAnnotation(bytes, pageNumber - 1, rect, url, null, {
+            borderColor: "0000FF",
+            borderWidth: 1,
+          });
+        case "redact":
+          return applyRedaction(bytes, pageNumber - 1, [rect], { color: "000000" });
+        default:
+          return null;
+      }
+    },
+    {
+      page: pdfViewer ? pdfViewer.currentPageNumber : 1,
+      doneMessage: `${label} applied`,
+    }
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -4341,38 +4334,21 @@ async function applyPageReorder() {
     return;
   }
 
-  showBusy("Reordering pages…");
-  try {
-    const bytes = await getWorkingBytes();
-    const newBytes = await reorderPages(bytes, thumbnailState.currentOrder);
-
-    // Reload the PDF with new page order
-    const ok = await loadPdfFromArrayBuffer(
-      newBytes,
-      state.fileName,
-      state.filePath,
-      { page: pdfViewer ? pdfViewer.currentPageNumber : 1, keepHistory: true }
-    );
-
-    if (ok) {
-      markDirty(true);
-      updateUi();
-      toast("Pages reordered");
-      setStatus("Pages reordered");
-      // Reset thumbnail state
-      thumbnailState.originalOrder = [...thumbnailState.currentOrder];
-      updateReorderButtons();
-      // Re-render thumbnails to reflect new page numbers
-      thumbnailState.thumbnailsRendered = false;
-      renderPageThumbnails();
+  const ok = await applyStructuralOp(
+    "Reordering pages",
+    (bytes) => reorderPages(bytes, thumbnailState.currentOrder),
+    {
+      page: pdfViewer ? pdfViewer.currentPageNumber : 1,
+      doneMessage: "Pages reordered",
     }
-  } catch (err) {
-    const message = err && err.message ? err.message : String(err);
-    setStatus(`Reorder failed: ${message}`);
-    toast(`Could not reorder pages: ${message}`);
-  } finally {
-    hideBusy();
-  }
+  );
+  if (!ok) return;
+  // Reset thumbnail state
+  thumbnailState.originalOrder = [...thumbnailState.currentOrder];
+  updateReorderButtons();
+  // Re-render thumbnails to reflect new page numbers
+  thumbnailState.thumbnailsRendered = false;
+  renderPageThumbnails();
 }
 
 function resetPageReorder() {
@@ -4422,6 +4398,8 @@ function bindUi() {
 
   el.btnOpen = $("btn-open");
   el.btnSave = $("btn-save");
+  el.undo = $("btn-undo");
+  el.redo = $("btn-redo");
   el.btnPrint = $("btn-print");
   el.btnSetBackground = $("btn-set-background");
   el.btnCrop = $("btn-crop");
@@ -4551,6 +4529,8 @@ function bindUi() {
   on("file-picker", "change", handleFileInputChange);
 
   on("btn-save", "click", savePdf);
+  on("btn-undo", "click", () => stepHistory(-1));
+  on("btn-redo", "click", () => stepHistory(1));
   on("btn-print", "click", doPrint);
   on("btn-set-background", "click", showBackgroundEditor);
   on("btn-crop", "click", showCropEditor);
