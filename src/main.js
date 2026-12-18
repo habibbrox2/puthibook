@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const { writeFileAtomic } = require("./atomic-write");
+const { createCloseGuard } = require("./close-guard");
 const {
   createPathAuthorizer,
   isAllowedNavigation,
@@ -67,6 +68,12 @@ const guardedIpcMain = { handle: handleIpc };
 
 
 let mainWindow = null;
+/** The renderer's unsaved-changes flag, kept here for the close guard. */
+let rendererDirty = false;
+/** Set once the close decision is made, so the real close is not intercepted. */
+let allowClose = false;
+/** Resolver for the renderer's answer to a save-on-close request. */
+let pendingSaveResolver = null;
 /** Files handed over by Windows (Explorer verbs, "Open with", a second launch). */
 let pendingLaunch = null;
 let launchTimer = null;
@@ -459,8 +466,24 @@ function createWindow() {
 
   mainWindow.loadFile(INDEX_FILE);
 
+  const handleClose = createCloseGuard({
+    isDirty: () => rendererDirty,
+    askUser: askCloseChoice,
+    requestSave: requestRendererSave,
+    onDecide: () => {
+      allowClose = true;
+      if (mainWindow) mainWindow.close();
+    },
+  });
+  mainWindow.on("close", (event) => {
+    if (allowClose) return;
+    void handleClose(event);
+  });
+
   mainWindow.on("closed", () => {
     mainWindow = null;
+    allowClose = false;
+    rendererDirty = false;
   });
 
   return mainWindow;
@@ -532,6 +555,52 @@ handleIpc("puthiflow:save-json", async (event, payload) => {
   writeFileAtomic(target, text, "utf8");
   return { canceled: false, filePath: target };
 });
+
+// Unsaved-state handshake with the renderer. The close guard needs to know
+// whether edits are pending and whether a requested save succeeded.
+ipcMain.on("puthiflow:dirty-state", (event, dirty) => {
+  assertTrustedSender(event);
+  rendererDirty = Boolean(dirty);
+});
+
+ipcMain.on("puthiflow:save-finished", (event, result) => {
+  assertTrustedSender(event);
+  const resolve = pendingSaveResolver;
+  pendingSaveResolver = null;
+  if (resolve) resolve(result);
+});
+
+/** Asks the renderer to run its normal save flow; resolves with the outcome. */
+function requestRendererSave() {
+  if (!mainWindow) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingSaveResolver = null;
+      resolve(false);
+    }, 60 * 1000);
+    pendingSaveResolver = (result) => {
+      clearTimeout(timer);
+      resolve(Boolean(result && result.saved));
+    };
+    mainWindow.webContents.send("puthiflow:request-save");
+  });
+}
+
+/** The close dialog: save, discard, or stay. */
+async function askCloseChoice() {
+  const { response } = await dialog.showMessageBox(mainWindow || undefined, {
+    type: "warning",
+    buttons: ["Save", "Discard", "Cancel"],
+    defaultId: 0,
+    cancelId: 2,
+    title: "Unsaved changes",
+    message: "You have unsaved changes.",
+    detail: "Save them before closing, discard them, or cancel.",
+  });
+  if (response === 0) return "save";
+  if (response === 1) return "discard";
+  return "cancel";
+}
 
 /* ------------------------------------------------------------------ */
 /* OCR                                                                 */

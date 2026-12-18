@@ -64,6 +64,7 @@ jest.mock("electron", () => {
 
   const ipcMain = {
     handle: jest.fn((channel, handler) => mockHandlers.set(channel, handler)),
+    on: jest.fn(),
   };
 
   return { app, BrowserWindow, ipcMain, dialog: mockDialog, shell: mockShell };

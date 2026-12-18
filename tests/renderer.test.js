@@ -248,6 +248,8 @@ beforeAll(async () => {
   // jsdom has no canvas encoder; the renderer falls back to toDataURL.
   window.HTMLCanvasElement.prototype.toBlob = undefined;
   window.HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,AAAA";
+  // jsdom does not implement window.confirm (used by the discard guard).
+  window.confirm = jest.fn(() => true);
 
   mockState.getDocument.mockImplementation(({ data }) => {
     const looksValid = data && data.length > 3 && data[0] === 0x25;
@@ -312,6 +314,9 @@ beforeAll(async () => {
       mockState.openFileCallback = cb;
       return () => {};
     }),
+    reportDirtyState: jest.fn(),
+    onRequestSave: jest.fn(() => () => {}),
+    reportSaveFinished: jest.fn(),
     getShellIntegration: jest.fn(async () => ({ supported: true, enabled: false })),
     setShellIntegration: jest.fn(async (enabled) => ({ supported: true, enabled })),
     onUpdateEvent: jest.fn((cb) => {

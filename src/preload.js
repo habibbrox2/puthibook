@@ -157,6 +157,23 @@ const api = {
     return ipcRenderer.invoke("puthiflow:save-images", { folder, images: safeImages });
   },
 
+  reportDirtyState: (dirty) => {
+    ipcRenderer.send("puthiflow:dirty-state", Boolean(dirty));
+  },
+
+  onRequestSave: (callback) => {
+    if (typeof callback !== "function") return () => {};
+    const handler = () => callback();
+    ipcRenderer.on("puthiflow:request-save", handler);
+    return () => ipcRenderer.removeListener("puthiflow:request-save", handler);
+  },
+
+  reportSaveFinished: (result) => {
+    ipcRenderer.send("puthiflow:save-finished", {
+      saved: Boolean(result && result.saved),
+    });
+  },
+
   getSamplePdf: async () => {
     return ipcRenderer.invoke("puthiflow:get-sample-pdf");
   },

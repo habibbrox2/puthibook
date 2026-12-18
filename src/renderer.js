@@ -266,10 +266,26 @@ function bytesFromIpc(data) {
 function markDirty(dirty = true) {
   state.dirty = dirty;
   if (el.fileName) el.fileName.classList.toggle("dirty", Boolean(dirty));
+  // The main process close guard needs the same state to decide whether
+  // closing the window would lose edits.
+  if (window.puthiflowApi && window.puthiflowApi.reportDirtyState) {
+    window.puthiflowApi.reportDirtyState(Boolean(dirty));
+  }
 }
 
 function isEditorMode() {
   return state.workspaceMode === MODE_EDITOR;
+}
+
+/**
+ * True when replacing the current document is safe. Every user-initiated open
+ * path asks this before loading different bytes; internal edit reloads do not.
+ */
+function confirmDiscardChanges() {
+  if (!state.dirty) return true;
+  return window.confirm(
+    "You have unsaved changes. Discard them and continue?"
+  );
 }
 
 function setWorkspaceMode(mode) {
@@ -1052,6 +1068,7 @@ async function loadPdfFromArrayBuffer(arrayBuffer, name, filePath = null, option
 }
 
 async function openPath(filePath) {
+  if (!confirmDiscardChanges()) return false;
   const api = window.puthiflowApi;
   if (!api) {
     setStatus("File access is not available.");
@@ -1136,6 +1153,7 @@ async function handleFileInputChange(event) {
 }
 
 async function openSample() {
+  if (!confirmDiscardChanges()) return;
   setStatus("Loading sample…");
   try {
     if (window.puthiflowApi && window.puthiflowApi.getSamplePdf) {
@@ -1215,8 +1233,8 @@ function doPrint() {
 /* ------------------------------------------------------------------ */
 
 async function savePdf() {
-  if (!state.pdfDoc) return;
-  await saveToDialog();
+  if (!state.pdfDoc) return false;
+  return saveToDialog();
 }
 
 /** Opens the save dialog with the current file as the suggested target. */
@@ -1230,14 +1248,14 @@ async function saveToDialog() {
       const result = await window.puthiflowApi.savePdf(defaultPath, bytes);
       if (!result || result.canceled) {
         setStatus("Save canceled");
-        return;
+        return false;
       }
       state.currentFilePath = result.filePath || defaultPath;
       state.filePath = state.currentFilePath;
       markDirty(false);
       setStatus(`Saved: ${state.currentFilePath}`);
       toast(`Saved ${state.currentFilePath}`);
-      return;
+      return true;
     }
 
     const blob = new Blob([bytes], { type: "application/pdf" });
@@ -1250,10 +1268,12 @@ async function saveToDialog() {
     markDirty(false);
     setStatus(`Saved: ${defaultPath}`);
     toast(`Saved ${defaultPath}`);
+    return true;
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
     setStatus(`Save failed: ${message}`);
     toast(`Save failed: ${message}`);
+    return false;
   } finally {
     hideBusy();
   }
@@ -2284,6 +2304,7 @@ async function showConvertedPdf(pdfBytes, docName, imageCount) {
 }
 
 async function openImagesAsPdf(filePaths) {
+  if (!confirmDiscardChanges()) return false;
   const api = window.puthiflowApi;
   const picked = (filePaths || []).filter(Boolean);
   if (!picked.length) return false;
@@ -2332,6 +2353,7 @@ async function openImagesAsPdf(filePaths) {
  * an unsaved document so Save still asks where to put it.
  */
 async function combineSelection(filePaths) {
+  if (!confirmDiscardChanges()) return false;
   const api = window.puthiflowApi;
   const selected = (filePaths || []).filter(Boolean);
   if (!selected.length) return false;
@@ -5066,6 +5088,16 @@ async function init() {
     onModeChange: (mode) => setWorkspaceMode(mode),
   });
   setWorkspaceMode(MODE_VIEW);
+
+  // The main process may ask for a save while deciding whether to close.
+  if (window.puthiflowApi && window.puthiflowApi.onRequestSave) {
+    window.puthiflowApi.onRequestSave(async () => {
+      const saved = await savePdf();
+      if (window.puthiflowApi.reportSaveFinished) {
+        window.puthiflowApi.reportSaveFinished({ saved: Boolean(saved) });
+      }
+    });
+  }
 
   updateUi();
   showEmpty();

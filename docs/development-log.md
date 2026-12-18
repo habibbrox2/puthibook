@@ -17,3 +17,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: atomic rename instead of direct write; no `.bak` generation because a failed rename preserves the original.
 - Validation: `npx jest` 16 suites / 307 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-002 unsaved-changes guard.
+
+### 2026-12-19 - PR-002: unsaved-changes guards
+- Summary: closing the window with unsaved edits now asks Save / Discard / Cancel (main-process close guard backed by renderer dirty reporting); opening another document asks before discarding edits.
+- Changed areas: `src/close-guard.js` (new), `src/main.js` (dirty IPC, close guard, save request), `src/preload.js` (`reportDirtyState`, `onRequestSave`, `reportSaveFinished`), `src/renderer.js` (dirty reporting, save result, discard guard), `tests/close-guard.test.js` (new) plus test-harness updates.
+- Decisions: the close decision is a pure injected module for testability; save-on-close reuses the normal save flow via IPC with a 60-second safety timeout.
+- Validation: `npx jest` 17 suites / 312 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
+- Follow-up: PR-003 undo memory budget.
