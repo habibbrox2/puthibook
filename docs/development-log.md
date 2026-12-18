@@ -38,3 +38,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: reuse `applyStructuralOp` instead of duplicating snapshot logic.
 - Validation: `npx jest` 18 suites / 320 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-005 needs an owner decision (code-signing certificate vs documented accepted risk).
+
+### 2026-12-19 - PR-007: multi-resolution Windows ICO
+- Summary: `assets/brand/puthiflow.ico` now embeds the 16/24/32/48/64/128/256 PNGs instead of one 16x16 image, so Windows no longer upscales a tiny bitmap in the taskbar, Alt-Tab, Explorer or the installer.
+- Changed areas: `assets/brand/puthiflow.ico`, `scripts/make-ico.mjs` (new reproducible builder), `tests/brand-assets.test.js` (new ICO header regression test), `generate_icon.py` (base image is now the largest; 512 excluded because ICO cannot represent it).
+- Decisions: PNG-compressed ICO entries (Vista+); Node builder for reproducibility because the Python path also needs Chrome rasterization.
+- Validation: `node scripts/make-ico.mjs`; `npx jest` 19 suites / 322 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
+- Follow-up: PR-005/PR-006 remain owner-decision items; next is PR-008.

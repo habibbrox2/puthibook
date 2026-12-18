@@ -30,6 +30,8 @@ PNG_DIR = PROJECT_ROOT / "assets" / "brand" / "icon-pngs"
 ICO_OUTPUT = PROJECT_ROOT / "assets" / "brand" / "puthiflow.ico"
 
 SIZES = [16, 24, 32, 48, 64, 128, 256, 512]
+# The ICO container cannot represent dimensions above 256.
+ICO_SIZES = [size for size in SIZES if size <= 256]
 
 def find_chrome():
     """Find Chrome/Edge executable for headless rendering."""
@@ -123,16 +125,18 @@ def generate_pngs(chrome_path):
 def create_ico(png_paths):
     """Create multi-resolution ICO from PNGs."""
     images = []
-    for size in SIZES:
+    for size in ICO_SIZES:
         img = Image.open(png_paths[size]).convert("RGBA")
         images.append(img)
 
-    # Save as ICO
-    images[0].save(
+    # Save as ICO. Pillow only emits sizes up to the base image's size, so the
+    # base must be the largest one; using the 16x16 image silently produced a
+    # single-entry ICO.
+    images[-1].save(
         ICO_OUTPUT,
         format="ICO",
-        sizes=[(s, s) for s in SIZES],
-        append_images=images[1:]
+        sizes=[(s, s) for s in ICO_SIZES],
+        append_images=images[:-1]
     )
     print(f"Created {ICO_OUTPUT}")
 
@@ -165,7 +169,7 @@ def validate_outputs():
         for frame in range(img.n_frames):
             img.seek(frame)
             ico_sizes.add(img.size)
-        missing = set(SIZES) - {s[0] for s in ico_sizes}
+        missing = set(ICO_SIZES) - {s[0] for s in ico_sizes}
         if missing:
             print(f"  ✗ ICO missing sizes: {missing}")
             return False
