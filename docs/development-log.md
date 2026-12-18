@@ -52,3 +52,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: keep overlay behavior (pdf.js cannot rewrite content streams); make the limitation explicit in the UI instead.
 - Validation: `npx jest` 19 suites / 324 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-009 Bangla/mixed fixtures.
+
+### 2026-12-19 - PR-009: Bangla/mixed corpus fixtures and Unicode tests
+- Summary: the editor corpus now generates real Bangla Unicode (`09-bangla-unicode.pdf`) and mixed Bangla-English (`11-mixed-bangla-english.pdf`) fixtures with the bundled Noto Sans Bengali through fontkit. Added pure-module tests for Bangla box detection, mixed-line joining and form-value normalization. The Bijoy legacy fixture stays deferred (no font-backed encoding map).
+- Changed areas: `scripts/make-editor-corpus.mjs`, `tests/unicode-text.test.js` (new).
+- Decisions: fontkit is already a project dependency, so the old "fontkit absent" justification was outdated; pdf-lib still does not shape text, so the fixtures prove the text layer only.
+- Validation: `node scripts/make-editor-corpus.mjs` PASS (generated output removed afterwards); `npx jest` 20 suites / 327 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
+- Follow-up: PR-010 dead code decision.
