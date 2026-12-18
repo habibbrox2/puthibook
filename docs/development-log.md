@@ -45,3 +45,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: PNG-compressed ICO entries (Vista+); Node builder for reproducibility because the Python path also needs Chrome rasterization.
 - Validation: `node scripts/make-ico.mjs`; `npx jest` 19 suites / 322 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-005/PR-006 remain owner-decision items; next is PR-008.
+
+### 2026-12-19 - PR-008: honest text-overlay wording and rotation/zoom tests
+- Summary: the "Edit text" tooltip no longer claims to replace existing text; it now says the replacement is added on top and the original stays. Verified that text detection already passes the real viewport rotation (`renderer.js:3317`) and that `editor-geometry` mapping is the correct inverse for 0/90/180/270, so no coordinate repair was needed. Added the missing 180/270 and non-integer zoom tests.
+- Changed areas: `src/index.html` (tooltip), `tests/text-detect.test.js`.
+- Decisions: keep overlay behavior (pdf.js cannot rewrite content streams); make the limitation explicit in the UI instead.
+- Validation: `npx jest` 19 suites / 324 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
+- Follow-up: PR-009 Bangla/mixed fixtures.
