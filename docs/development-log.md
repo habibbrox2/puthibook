@@ -24,3 +24,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: the close decision is a pure injected module for testability; save-on-close reuses the normal save flow via IPC with a 60-second safety timeout.
 - Validation: `npx jest` 17 suites / 312 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-003 undo memory budget.
+
+### 2026-12-19 - PR-003: bounded undo history
+- Summary: undo history is now a standalone bounded structure with an entry cap and a 256 MB byte budget; the original and current snapshots are protected and a new edit after undo still discards the redo tail.
+- Changed areas: `src/undo-history.js` (new), `src/renderer.js` (uses the module), `tests/undo-history.test.js` (new).
+- Decisions: correctness over budget - if one document alone exceeds the byte cap, baseline + current are kept and the cap is intentionally exceeded rather than losing undo correctness.
+- Validation: `npx jest` 18 suites / 320 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
+- Follow-up: PR-004 undo coverage and visible controls.

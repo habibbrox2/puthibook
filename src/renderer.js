@@ -32,6 +32,7 @@ import {
   setMetadata,
 } from "./pdf-ops.js";
 import { createModeController, MODE_EDITOR, MODE_VIEW } from "./mode-controller.js";
+import { createUndoHistory } from "./undo-history.js";
 import { formatFieldValue } from "./form-fields.js";
 import {
   constrainStampBox,
@@ -96,45 +97,9 @@ const state = {
 /**
  * Undo/redo history for structural PDF edits. Every edit stores a full
  * snapshot of the working PDF, so restoring one is just reloading those bytes.
+ * The history is bounded by entry count and by a byte budget.
  */
-const UndoRedo = {
-  snapshots: [],
-  index: -1,
-  max: 20,
-
-  reset() {
-    this.snapshots = [];
-    this.index = -1;
-    updateUndoRedoButtons();
-  },
-
-  /** Records the state after an edit; the first edit also keeps the original. */
-  record(before, after, label, page) {
-    const previous = toBytes(before);
-    const next = toBytes(after);
-    if (!previous || !next) return;
-    if (!this.snapshots.length) {
-      this.snapshots.push({ bytes: previous.slice(), label: "Original", page });
-      this.index = 0;
-    }
-    // A new edit after undo discards the redo tail.
-    this.snapshots = this.snapshots.slice(0, this.index + 1);
-    this.snapshots.push({ bytes: next.slice(), label, page });
-    if (this.snapshots.length > this.max + 1) this.snapshots.shift();
-    this.index = this.snapshots.length - 1;
-    updateUndoRedoButtons();
-  },
-
-  /** Returns the snapshot `offset` steps away from the current one. */
-  target(offset) {
-    const next = this.index + offset;
-    if (next < 0 || next >= this.snapshots.length) return null;
-    return { snapshot: this.snapshots[next], index: next };
-  },
-
-  canUndo() { return this.index > 0; },
-  canRedo() { return this.index >= 0 && this.index < this.snapshots.length - 1; },
-};
+const UndoRedo = createUndoHistory({ onChange: updateUndoRedoButtons });
 
 /** Update enabled state of Undo/Redo UI */
 function updateUndoRedoButtons() {
