@@ -109,16 +109,6 @@ const api = {
     return ipcRenderer.invoke("puthiflow:get-metadata", { bytes });
   },
 
-  setMetadata: async (bytes, metadata) => {
-    if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
-      throw new Error("Invalid PDF data.");
-    }
-    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-      throw new Error("Invalid metadata.");
-    }
-    return ipcRenderer.invoke("puthiflow:set-metadata", { bytes, metadata });
-  },
-
   getPendingFile: async () => {
     return ipcRenderer.invoke("puthiflow:get-pending-file");
   },

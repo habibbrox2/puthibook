@@ -59,3 +59,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: fontkit is already a project dependency, so the old "fontkit absent" justification was outdated; pdf-lib still does not shape text, so the fixtures prove the text layer only.
 - Validation: `node scripts/make-editor-corpus.mjs` PASS (generated output removed afterwards); `npx jest` 20 suites / 327 tests PASS; `npm run lint` PASS (0 errors, 18 pre-existing warnings).
 - Follow-up: PR-010 dead code decision.
+
+### 2026-12-19 - PR-010: remove dead bridge surface and unused imports
+- Summary: removed the unused `puthiflow:set-metadata` IPC channel (main + preload), the three unused renderer imports (`addFormField`, `replaceTextContent`, `searchAndRedact`) and the metadata helpers only that handler used. Metadata editing still works through the renderer-side pdf-ops `setMetadata`.
+- Changed areas: `src/main.js`, `src/preload.js`, `src/renderer.js`, `tests/main-process.test.js`, `tests/preload.test.js`.
+- Decisions: the remaining uncalled pdf-ops exports (watermarks, header/footer, page numbers, `replaceTextContent`, `searchAndRedact`, `addFormField`) are kept as a pure library surface for now - they are not reachable through IPC and have no runtime impact. Removing them is an optional follow-up.
+- Validation: `npx jest` 20 suites / 327 tests PASS; `npm run lint` PASS (0 errors, 15 warnings - down from 18).
+- Follow-up: PR-011 dependency triage needs an owner decision on upgrades.

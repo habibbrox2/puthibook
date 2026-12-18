@@ -166,7 +166,6 @@ describe("IPC registration", () => {
       "puthiflow:save-images",
       "puthiflow:save-json",
       "puthiflow:save-pdf",
-      "puthiflow:set-metadata",
       "puthiflow:shell-set",
       "puthiflow:shell-status",
       "puthiflow:update-check",

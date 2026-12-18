@@ -11,7 +11,6 @@ import {
   PDFLinkService,
 } from "./vendor/pdfjs/web/pdf_viewer.mjs";
 import {
-  addFormField,
   addImageStamp,
   addLinkAnnotation,
   addShapeAnnotation,
@@ -24,10 +23,8 @@ import {
   mergePdfs,
   readFormFields,
   replacePage,
-  replaceTextContent,
   reorderPages,
   rotatePage,
-  searchAndRedact,
   setBackground,
   setMetadata,
 } from "./pdf-ops.js";

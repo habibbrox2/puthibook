@@ -732,13 +732,6 @@ handleIpc("puthiflow:add-ocr-text-layer", async (event, payload) => {
 // reading and writing the info dictionary is a plain bytes-in/bytes-out call.
 
 const MAX_METADATA_SOURCE_BYTES = 128 * 1024 * 1024;
-const MAX_METADATA_CHARS = 4096;
-const METADATA_TEXT_FIELDS = ["title", "author", "subject", "keywords"];
-const METADATA_SETTERS = {
-  title: "setTitle",
-  author: "setAuthor",
-  subject: "setSubject",
-};
 
 function assertMetadataSource(bytes) {
   if (!isValidPdfBytes(bytes)) throw new Error("No valid PDF data supplied.");
@@ -746,12 +739,6 @@ function assertMetadataSource(bytes) {
   if (length > MAX_METADATA_SOURCE_BYTES) {
     throw new Error("This PDF is too large to edit its properties.");
   }
-}
-
-function metadataText(value, field) {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new Error(`${field} must be text.`);
-  return value.slice(0, MAX_METADATA_CHARS);
 }
 
 handleIpc("puthiflow:get-metadata", async (event, payload) => {
@@ -772,30 +759,6 @@ handleIpc("puthiflow:get-metadata", async (event, payload) => {
     creationDate: date(doc.getCreationDate()),
     modificationDate: date(doc.getModificationDate()),
   };
-});
-
-handleIpc("puthiflow:set-metadata", async (event, payload) => {
-  const { bytes, metadata } = payload || {};
-  assertMetadataSource(bytes);
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-    throw new Error("No document properties supplied.");
-  }
-  const { PDFDocument } = require("pdf-lib");
-  const doc = await PDFDocument.load(toBuffer(bytes), { ignoreEncryption: true });
-  let changed = 0;
-  for (const field of METADATA_TEXT_FIELDS) {
-    const value = metadataText(metadata[field], field);
-    if (value === null) continue;
-    if (field === "keywords") {
-      // pdf-lib stores Keywords as an array and joins it back with a space.
-      doc.setKeywords(value.split(/\s+/).filter(Boolean));
-    } else {
-      doc[METADATA_SETTERS[field]](value);
-    }
-    changed += 1;
-  }
-  if (!changed) throw new Error("No document properties supplied.");
-  return { bytes: await doc.save() };
 });
 
 // Batch combining and image-to-PDF conversion deliberately have no IPC channel:

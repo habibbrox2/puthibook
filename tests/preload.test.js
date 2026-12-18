@@ -58,7 +58,6 @@ describe("exposed API surface", () => {
       "saveImages",
       "saveJson",
       "savePdf",
-      "setMetadata",
       "setShellIntegration",
     ]);
   });
