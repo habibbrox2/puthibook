@@ -2,6 +2,7 @@
 const path = require("path");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
+const { writeFileAtomic } = require("./atomic-write");
 const {
   createPathAuthorizer,
   isAllowedNavigation,
@@ -506,7 +507,7 @@ handleIpc("puthiflow:save-pdf", async (event, payload) => {
   if (result.canceled || !result.filePath) return { canceled: true };
   const target = /\.pdf$/i.test(result.filePath) ? result.filePath : `${result.filePath}.pdf`;
   const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
-  fs.writeFileSync(target, buf);
+  writeFileAtomic(target, buf);
   return { canceled: false, filePath: target };
 });
 
@@ -528,7 +529,7 @@ handleIpc("puthiflow:save-json", async (event, payload) => {
   });
   if (result.canceled || !result.filePath) return { canceled: true };
   const target = /\.json$/i.test(result.filePath) ? result.filePath : `${result.filePath}.json`;
-  fs.writeFileSync(target, text, "utf8");
+  writeFileAtomic(target, text, "utf8");
   return { canceled: false, filePath: target };
 });
 
@@ -776,7 +777,7 @@ handleIpc("puthiflow:save-image", async (event, payload) => {
   const target = /\.png$/i.test(result.filePath)
     ? result.filePath
     : `${result.filePath}.png`;
-  fs.writeFileSync(target, toBuffer(bytes));
+  writeFileAtomic(target, toBuffer(bytes));
   return { canceled: false, filePath: target };
 });
 
@@ -809,7 +810,7 @@ handleIpc("puthiflow:save-images", async (event, payload) => {
       throw new Error("Invalid image data in export batch.");
     }
     const target = path.join(folder, normalizePngName(image.name));
-    fs.writeFileSync(target, toBuffer(image.bytes));
+    writeFileAtomic(target, toBuffer(image.bytes));
     written.push(target);
   }
   return { canceled: false, folder, files: written };
