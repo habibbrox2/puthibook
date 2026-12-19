@@ -842,6 +842,19 @@ describe("page operations", () => {
     expect($("btn-redo").disabled).toBe(true);
   });
 
+  test("Ctrl+B/I/U toggle text formats instead of moving focus", () => {
+    const press = (key) =>
+      document.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true })
+      );
+    press("b");
+    expect(document.activeElement).not.toBe($("font-select"));
+    press("i");
+    expect(document.activeElement).not.toBe($("text-size"));
+    press("u");
+    expect(document.activeElement).not.toBe($("text-color"));
+  });
+
   test("structural actions stay disabled without a document", async () => {
     click("btn-close-doc");
     await flush(4);

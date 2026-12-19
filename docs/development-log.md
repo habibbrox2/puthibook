@@ -72,3 +72,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Changed areas: `README.md`, `SECURITY.md`, `PRODUCT.md`, `docs/architecture.md`.
 - Validation: documentation-only change reviewed with `git diff`; no runtime tests required.
 - Follow-up: PR-012 shortcut consistency.
+
+### 2026-12-19 - PR-012: Ctrl+B/I/U toggle real formatting
+- Summary: Ctrl+B/I/U now toggle bold/italic/underline through `toggleFreetextFormat` instead of moving focus to the font, size and colour controls; added a regression test that asserts focus does not move.
+- Changed areas: `src/renderer.js` (`handleShortcut`), `tests/renderer.test.js`.
+- Decisions: shortcut precedence is unchanged, so Ctrl+I still means italic and the Images-to-PDF hint on that key remains shadowed (pre-existing conflict, documented here).
+- Validation: `npx jest` 20 suites / 328 tests PASS; `npm run lint` PASS (0 errors, 15 warnings).
+- Follow-up: PR-013 metadata discoverability.
