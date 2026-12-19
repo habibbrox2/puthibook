@@ -1,4 +1,4 @@
-import javax.inject.Inject
+﻿import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
 plugins {
@@ -14,8 +14,8 @@ val rustAbis: List<String> =
 val minApi = 29
 
 // The app's version: gradle.properties' pdfcraft.version, or the version tag's when the release
-// workflow builds a release. The version code follows from it (0.0.1-beta → 101, 0.0.1-beta.2 →
-// 102, 0.0.1 → 199, 0.1.0-beta → 10001), so a pre-release comes before its release and every
+// workflow builds a release. The version code follows from it (0.0.1-beta â†’ 101, 0.0.1-beta.2 â†’
+// 102, 0.0.1 â†’ 199, 0.1.0-beta â†’ 10001), so a pre-release comes before its release and every
 // release before the next version's pre-releases; times ten plus the ABI of a one-ABI build
 // (armeabi-v7a 1, arm64-v8a 2, x86_64 3; 0 for several), so each APK of a release has its own code
 // (F-Droid needs that).
@@ -231,7 +231,7 @@ abstract class OcrModels : DefaultTask() {
 }
 
 android {
-    namespace = "io.github.puthiflow.pdfcraft"
+    namespace = "io.github.artcraftandroid.pdfcraft"
     compileSdk = 37
     ndkVersion = "29.0.14206865"
 
@@ -368,3 +368,4 @@ dependencies {
     implementation(libs.jna) { artifact { type = "aar" } }
     testImplementation(libs.junit)
 }
+
