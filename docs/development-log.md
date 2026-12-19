@@ -86,3 +86,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: http links are no longer handed to the OS browser; this narrows the exfiltration vector from a compromised renderer.
 - Validation: `npx jest` 21 suites / 332 tests PASS; `npm run lint` PASS (0 errors, 15 warnings).
 - Follow-up: PR-024 workflow permissions.
+
+### 2026-12-19 - PR-013: metadata editor reachable from the UI
+- Summary: "Document properties…" was added to the existing Pages menu (enabled with the other structural editor actions), so metadata no longer requires knowing Ctrl+Shift+M.
+- Changed areas: `src/index.html` (menu item), `src/renderer.js` (element binding, enable list, click handler), `tests/renderer.test.js`.
+- Decisions: reused the existing menu and modal; no new menu or tool.
+- Validation: `npx jest` 21 suites / 333 tests PASS; `npm run lint` PASS (0 errors, 15 warnings).
+- Follow-up: PR-020 save fallback error path.

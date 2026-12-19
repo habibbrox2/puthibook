@@ -855,6 +855,14 @@ describe("page operations", () => {
     expect(document.activeElement).not.toBe($("text-color"));
   });
 
+  test("Document properties is reachable from the Pages menu", async () => {
+    await openDoc("props.pdf", 2);
+    enterEditorMode();
+    click("menu-metadata");
+    await flush(4);
+    expect(document.getElementById("metadata-modal")).toBeTruthy();
+  });
+
   test("structural actions stay disabled without a document", async () => {
     click("btn-close-doc");
     await flush(4);

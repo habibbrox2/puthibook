@@ -703,6 +703,7 @@ function updateUi() {
     el.menuReplace,
     el.menuDelete,
     el.menuRotate,
+    el.menuMetadata,
     el.menuExportImage,
     el.menuExportAll,
     el.menuAddImage,
@@ -4420,6 +4421,7 @@ function bindUi() {
   el.menuReplace = $("menu-replace");
   el.menuDelete = $("menu-delete");
   el.menuRotate = $("menu-rotate");
+  el.menuMetadata = $("menu-metadata");
   el.menuExportImage = $("menu-export-image");
   el.menuExportAll = $("menu-export-all");
   el.menuAddImage = $("menu-add-image");
@@ -4569,6 +4571,7 @@ function bindUi() {
   on("menu-replace", "click", () => runMenuAction(replaceCurrentPage));
   on("menu-delete", "click", () => runMenuAction(deleteCurrentPage));
   on("menu-rotate", "click", () => runMenuAction(rotateCurrentPage));
+  on("menu-metadata", "click", () => runMenuAction(showMetadataEditor));
   on("menu-export-image", "click", () => runMenuAction(exportCurrentPageImage));
   on("menu-export-all", "click", () => runMenuAction(exportAllPagesImages));
   on("menu-add-image", "click", () => runMenuAction(startImageStamp));
