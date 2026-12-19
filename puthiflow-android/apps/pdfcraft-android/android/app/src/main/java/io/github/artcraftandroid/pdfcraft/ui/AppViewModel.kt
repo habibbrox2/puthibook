@@ -2054,66 +2054,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    // ---- Form Authoring ---------------------------------------------------------------------------
-
-    /** Detect form fields on a specific page using the engine's detection API.
-     *  Page is 1-based (as the engine uses 1-based page numbering).
-     *  Returns JSON with candidates: field kind, rect, confidence, and label text.
-     */
-    fun detectFormFields(page: Int): String {
-        return runTool(doc, "form_detect_fields", mapOf("page" to page)).getString("json")
-    }
-
-    /** Add a new form field with the given properties.
-     *  fieldIdx: index of the field in the form field tree (0-based, from form_fields JSON).
-     *  newFieldJson: JSON describing the new field (kind, name, rect, initialValue, props, script).
-     *  See crates/forms/src/author.rs NewField and FieldProps for the schema.
-     */
-    fun addFormField(fieldIdx: Int, newFieldJson: String): String {
-        return runTool(doc, "form_add_field", mapOf("field_idx" to fieldIdx, "new_field" to newFieldJson)).getString("json")
-    }
-
-    /** Set properties for an existing form field.
-     *  fieldIdx: index of the field in the form field tree (0-based).
-     *  propsJson: JSON describing the new properties (name, tooltip, readOnly, required, etc.).
-     *  See crates/forms/src/author.rs FieldProps for the schema.
-     */
-    fun setFormFieldProps(fieldIdx: Int, propsJson: String): String {
-        return runTool(doc, "form_set_props", mapOf("field_idx" to fieldIdx, "props" to propsJson)).getString("json")
-    }
-
-    /** Delete a form field at the given index.
-     *  fieldIdx: index of the field in the form field tree (0-based).
-     */
-    fun deleteFormField(fieldIdx: Int): String {
-        return runTool(doc, "form_delete_field", mapOf("field_idx" to fieldIdx)).getString("json")
-    }
-
-    /** Set the tab order for form fields.
-     *  fieldIdx: index of the field whose tab order is being set.
-     *  newOrder: JSON array of field indices in the desired tab order (0-based).
-     */
-    fun setFormTabOrder(fieldIdx: Int, newOrder: String): String {
-        return runTool(doc, "form_tab_order", mapOf("field_idx" to fieldIdx, "new_order" to newOrder)).getString("json")
-    }
-
-    /** Set the calculation order for form fields.
-     *  fieldIdx: index of the field whose calculation order is being set.
-     *  newOrder: JSON array of field indices in the desired calculation order (0-based).
-     */
-    fun setFormCalcOrder(fieldIdx: Int, newOrder: String): String {
-        return runTool(doc, "form_calculation_order", mapOf("field_idx" to fieldIdx, "new_order" to newOrder)).getString("json")
-    }
-
-    /** Set JavaScript scripts/actions for a form field's triggers.
-     *  fieldIdx: index of the field whose scripts are being set.
-     *  scriptsJson: JSON describing the scripts (keystroke, validate, calculate, format, actions).
-     *  See crates/forms/src/scripting.rs and actions.rs for the schema.
-     */
-    fun setFormScripts(fieldIdx: Int, scriptsJson: String): String {
-        return runTool(doc, "form_set_script_actions", mapOf("field_idx" to fieldIdx, "scripts" to scriptsJson)).getString("json")
-    }
-
     // ---- Tool jobs: each runs on the phone and saves its result into Downloads ---------------
 
     /** File pickers for the activity: what the files are for, the types, and whether several may be picked. */

@@ -192,28 +192,6 @@ fun CommentPanel(vm: AppViewModel, doc: OpenDocument, c: CommentInfo) {
                                             leadingIcon = { Icon(LucideIcons.Pencil, null, tint = colors.icon) },
                                             onClick = { menuFor = null; editing = cm },
                                         )
-                                        // Comment status and marking options
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.comments_mark), color = colors.text) },
-                                            leadingIcon = { Icon(LucideIcons.Bookmark, null, tint = colors.icon) },
-                                            onClick = { menuFor = null; vm.markComment(doc, cm) },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(if (cm.state?.takeIf { it == "accepted" } != null) R.string.comments_accepted else R.string.comments pending), color = colors.text) },
-                                            leadingIcon = { Icon(LucideIcons.Check, null, tint = colors.icon) },
-                                            onClick = { menuFor = null; vm.setCommentStatus(doc, cm, "accepted") },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(if (cm.state?.takeIf { it == "rejected" } != null) R.string.comments_rejected else R.string.comments pending), color = colors.text) },
-                                            leadingIcon = { Icon(LucideIcons.XCircle, null, tint = colors.icon) },
-                                            onClick = { menuFor = null; vm.setCommentStatus(doc, cm, "rejected") },
-                                        )
-                                        // Lock/unlock toggle
-                                        DropdownMenuItem(
-                                            text = { Text(if (cm.locked) R.string.comments_unlock else R.string.comments_lock), color = colors.text },
-                                            leadingIcon = { Icon(if (cm.locked) LucideIcons.UnlockElse LockideIcons.Lock, null, tint = colors.icon) },
-                                            onClick = { menuFor = null; vm.lockComment(doc, cm) },
-                                        )
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.common_delete), color = colors.text) },
                                             leadingIcon = { Icon(LucideIcons.Trash2, null, tint = colors.icon) },
