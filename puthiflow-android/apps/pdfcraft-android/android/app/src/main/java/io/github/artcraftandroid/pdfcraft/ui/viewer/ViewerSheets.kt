@@ -138,20 +138,6 @@ fun MoreSheet(vm: AppViewModel, doc: OpenDocument) {
                 doc.info.undo?.let { SheetRow(LucideIcons.Undo2, stringResource(R.string.sheet_undo_action, it), { close(); vm.undo(doc) }) }
                 doc.info.redo?.let { SheetRow(LucideIcons.Redo2, stringResource(R.string.sheet_redo_action, it), { close(); vm.redo(doc) }) }
             }
-            // Image edit actions - available when an image is placed and selected
-            if (doc.info.images?.isNotEmpty() == true) {
-                GroupDivider()
-                // Use runTool with "image_edit" action - the Rust image_edit functions exist:
-                // crop, flip, replace, rotate_by, arrange (tools.rs:1403)
-                // Current Android wiring uses: "move", "rotate", "delete" actions
-                val firstImage = doc.info.images.first()
-                SheetRow(LucideIcons.Rotate, stringResource(R.string.sheet_image_rotate), { close(); vm.turnImage(doc, firstImage, 0) }, tooltip = null)
-                SheetRow(LucideIcons.Delete, stringResource(R.string.sheet_image_delete), { close(); vm.deleteImage(doc, firstImage) }, tooltip = null)
-                // Note: crop, flip, replace, arrange require additional Rust/UniFFI wiring
-                // SheetRow(LucideIcons.Crop, stringResource(R.string.sheet_image_crop), { close(); vm.runTool(doc, "image_edit", mapOf("page" to firstImage.page + 1, "image" to firstImage.number, "action" to "crop")) }, tooltip = null)
-                // SheetRow(LucideIcons.FlipHorizontal, stringResource(R.string.sheet_image_flip_horizontal), { close(); vm.runTool(doc, "image_edit", mapOf("page" to firstImage.page + 1, "image" to firstImage.number, "action" to "flip_horizontal")) }, tooltip = null)
-                // SheetRow(LucideIcons.Arrange, stringResource(R.string.sheet_image_bring_forward), { close(); vm.runTool(doc, "image_edit", mapOf("page" to firstImage.page + 1, "image" to firstImage.number, "action" to "arrange")) }, tooltip = null)
-            }
             GroupDivider()
             SheetRow(LucideIcons.Copy, stringResource(R.string.common_save_copy), { close(); vm.saveCopyAs(doc) })
             Spacer(Modifier.height(8.dp))
