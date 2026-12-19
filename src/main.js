@@ -4,6 +4,7 @@ const fs = require("fs");
 const { execFileSync } = require("child_process");
 const { writeFileAtomic } = require("./atomic-write");
 const { createCloseGuard } = require("./close-guard");
+const { parseExternalUrl } = require("./external-url");
 const {
   createPathAuthorizer,
   isAllowedNavigation,
@@ -449,7 +450,8 @@ function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    const external = parseExternalUrl(url);
+    if (external) shell.openExternal(external);
     return { action: "deny" };
   });
 
@@ -459,7 +461,8 @@ function createWindow() {
   const navigatePolicy = (event, url) => {
     if (isAllowedNavigation(url, INDEX_FILE)) return;
     event.preventDefault();
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    const external = parseExternalUrl(url);
+    if (external) shell.openExternal(external);
   };
   mainWindow.webContents.on("will-navigate", navigatePolicy);
   mainWindow.webContents.on("will-redirect", navigatePolicy);

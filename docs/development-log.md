@@ -79,3 +79,10 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: shortcut precedence is unchanged, so Ctrl+I still means italic and the Images-to-PDF hint on that key remains shadowed (pre-existing conflict, documented here).
 - Validation: `npx jest` 20 suites / 328 tests PASS; `npm run lint` PASS (0 errors, 15 warnings).
 - Follow-up: PR-013 metadata discoverability.
+
+### 2026-12-19 - PR-022: validate external URLs before opening
+- Summary: `shell.openExternal` is now only reachable with a plain HTTPS URL (no userinfo, no control characters, no other schemes) through the pure `parseExternalUrl` helper.
+- Changed areas: `src/external-url.js` (new), `src/main.js` (window-open and navigation handlers), `tests/external-url.test.js` (new).
+- Decisions: http links are no longer handed to the OS browser; this narrows the exfiltration vector from a compromised renderer.
+- Validation: `npx jest` 21 suites / 332 tests PASS; `npm run lint` PASS (0 errors, 15 warnings).
+- Follow-up: PR-024 workflow permissions.
