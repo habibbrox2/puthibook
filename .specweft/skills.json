@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "selected": [
+    {
+      "id": "diff-explainer",
+      "status": "enabled",
+      "reason": "Applied by user",
+      "appliedAt": "2026-12-09T07:21:06.910Z"
+    },
+    {
+      "id": "test-planner",
+      "status": "enabled",
+      "reason": "Applied by user",
+      "appliedAt": "2026-12-09T07:21:06.915Z"
+    },
+    {
+      "id": "caveman",
+      "status": "enabled",
+      "reason": "Token reduction: say less, read less. Cuts 42.9% session cost, 3-35% output tokens.",
+      "appliedAt": "2026-12-19T00:00:00.000Z"
+    }
+  ]
+}

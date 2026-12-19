@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Logs
+logs/
+*.log
+
+# Runtime
+*.pid
+*.seed
+*.env.local
+
+# Dependency management
+/yarn-dep-version.txt
+/npm-debug.log
+
+# Production
+/dist
+/installer
+
+# Build output: generated NSIS leftovers are ignored, but the installer
+# script that the packaging config references is source and must be tracked.
+/build/*
+!/build/installer.nsh
+
+# OCR language data downloaded by tesseract.js at runtime
+*.traineddata
+
+# Local test scratch files. `test.pdf` stays tracked: the app falls back to
+# it and `scripts/make-sample-pdf.mjs` writes it.
+/*.txt
+/test[0-9]*.pdf
+/*.py
+!/generate_icon.py
+/tests/*.backup
+
+# Misc
+.DS_Store
+.vscode/
+.idea/
+
+# Local smoke/E2E artifacts
+/test-artifacts/
+
