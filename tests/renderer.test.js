@@ -248,6 +248,8 @@ beforeAll(async () => {
   // jsdom has no canvas encoder; the renderer falls back to toDataURL.
   window.HTMLCanvasElement.prototype.toBlob = undefined;
   window.HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,AAAA";
+  // jsdom does not implement window.confirm (used by the discard guard).
+  window.confirm = jest.fn(() => true);
 
   mockState.getDocument.mockImplementation(({ data }) => {
     const looksValid = data && data.length > 3 && data[0] === 0x25;
@@ -312,6 +314,9 @@ beforeAll(async () => {
       mockState.openFileCallback = cb;
       return () => {};
     }),
+    reportDirtyState: jest.fn(),
+    onRequestSave: jest.fn(() => () => {}),
+    reportSaveFinished: jest.fn(),
     getShellIntegration: jest.fn(async () => ({ supported: true, enabled: false })),
     setShellIntegration: jest.fn(async (enabled) => ({ supported: true, enabled })),
     onUpdateEvent: jest.fn((cb) => {
@@ -812,6 +817,8 @@ describe("page operations", () => {
     click("menu-rotate");
     await flush(12);
     const loadsAfterRotate = mockState.getDocument.mock.calls.length;
+    expect($("btn-undo").disabled).toBe(false);
+    expect($("btn-redo").disabled).toBe(true);
 
     const press = (key, extra = {}) =>
       document.dispatchEvent(
@@ -823,12 +830,37 @@ describe("page operations", () => {
     await flush(12);
     expect(mockState.getDocument.mock.calls.length).toBe(loadsAfterRotate + 1);
     expect($("status-text").textContent).toMatch(/Undo: Rotating page/);
+    expect($("btn-undo").disabled).toBe(true);
+    expect($("btn-redo").disabled).toBe(false);
 
     mockState.nextDoc = makeDoc(2);
     press("y");
     await flush(12);
     expect(mockState.getDocument.mock.calls.length).toBe(loadsAfterRotate + 2);
     expect($("status-text").textContent).toMatch(/Redo: Rotating page/);
+    expect($("btn-undo").disabled).toBe(false);
+    expect($("btn-redo").disabled).toBe(true);
+  });
+
+  test("Ctrl+B/I/U toggle text formats instead of moving focus", () => {
+    const press = (key) =>
+      document.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true })
+      );
+    press("b");
+    expect(document.activeElement).not.toBe($("font-select"));
+    press("i");
+    expect(document.activeElement).not.toBe($("text-size"));
+    press("u");
+    expect(document.activeElement).not.toBe($("text-color"));
+  });
+
+  test("Document properties is reachable from the Pages menu", async () => {
+    await openDoc("props.pdf", 2);
+    enterEditorMode();
+    click("menu-metadata");
+    await flush(4);
+    expect(document.getElementById("metadata-modal")).toBeTruthy();
   });
 
   test("structural actions stay disabled without a document", async () => {

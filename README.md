@@ -53,7 +53,7 @@ PuthiFlow is a desktop PDF viewer built with Electron, React, and pdfjs-dist. It
 
 | Component | Version |
 |-----------|---------|
-| Electron | ^30.0.0 |
+| Electron | ^30.5.1 |
 | React | ^18.2.0 |
 | pdfjs-dist | ^4.0.378 |
 | Electron Forge | 5.2.4 |
@@ -84,7 +84,7 @@ npm start
 # Build the NSIS installer
 npm run dist
 
-# Output: installer/PuthiFlow-Setup-1.0.0.exe
+# Output: installer/PuthiFlow-Setup-<version>.exe (currently 1.3.0)
 ```
 
 ### Portable Build
@@ -100,36 +100,27 @@ npm run make
 
 ## 🏗️ Project Structure
 
-```
-puthiflow/
-├── src/
-│   ├── main.js              # Electron main process
-│   ├── preload.js           # Secure preload script (contextBridge)
-│   ├── renderer.js          # Renderer entry point
-│   ├── index.html           # Main UI
-│   └── components/
-│       ├── PdfViewer.js     # PDF viewer component
-│       └── Toolbar.js       # Toolbar component
-├── assets/brand/
-│   ├── puthiflow-mark.svg   # Brand mark icon
-│   ├── puthiflow-logo.svg   # Brand logo
-│   ├── puthiflow.ico        # Windows application icon
-│   ├── icon-pngs/           # PNG icons (16-256px)
-│   └── BRAND_GUIDELINES.md  # Brand specifications
-├── tests/
-│   ├── renderer.test.js
-│   ├── mainProcess.test.js
-│   └── PdfViewer.test.js
-├── test.pdf                 # Test PDF document
-├── package.json             # Project configuration
-├── forge.config.js          # Electron Forge config
-├── .eslintrc.json           # ESLint configuration
-├── jest.config.js           # Jest configuration
-├── PuthiFlow-Installer.nsi  # NSIS installer script
+```text
+PuthiFlow/                      # Desktop workspace (monorepo-style layout)
+├── src/                        # Electron desktop app (main/preload/renderer/UI)
+├── assets/                     # Desktop branding/fonts/OCR/sample assets
+├── build/                      # Desktop packaging includes (NSIS)
+├── scripts/                    # Desktop verification/build helper scripts
+├── tests/                      # Desktop Jest tests
+├── docs/                       # Desktop docs/audits/reports/roadmap
+├── .github/workflows/          # Desktop + root Android build workflows
+├── puthiflow-android/          # Android subproject (nested Git repo; Rust/Gradle)
+│   ├── apps/pdfcraft-android/  # Android app
+│   ├── crates/                 # Rust engine crates
+│   └── .github/workflows/      # Android-native release workflow
+├── package.json
 └── README.md
 ```
 
----
+### Repository boundary
+- **Single repository policy:** Windows desktop app and Android app are parts of the same PuthiFlow project and should live in one Git repository.
+- `puthiflow-android/` is a subproject (Rust/Gradle), not a separate repo.
+- Desktop (Electron) and Android have separate build/test/release workflows, but versioning and source control are managed together.
 
 ## 🔒 Security
 
@@ -163,7 +154,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ## 📄 License
 
-MIT License — see [LICENSE.md](LICENSE.md)
+MIT License — see [LICENSE](LICENSE)
 
 ---
 

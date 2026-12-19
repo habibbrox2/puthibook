@@ -64,6 +64,7 @@ jest.mock("electron", () => {
 
   const ipcMain = {
     handle: jest.fn((channel, handler) => mockHandlers.set(channel, handler)),
+    on: jest.fn(),
   };
 
   return { app, BrowserWindow, ipcMain, dialog: mockDialog, shell: mockShell };
@@ -165,7 +166,6 @@ describe("IPC registration", () => {
       "puthiflow:save-images",
       "puthiflow:save-json",
       "puthiflow:save-pdf",
-      "puthiflow:set-metadata",
       "puthiflow:shell-set",
       "puthiflow:shell-status",
       "puthiflow:update-check",

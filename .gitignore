@@ -38,3 +38,7 @@ logs/
 .DS_Store
 .vscode/
 .idea/
+
+# Local smoke/E2E artifacts
+/test-artifacts/
+

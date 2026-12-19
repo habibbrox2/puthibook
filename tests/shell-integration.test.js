@@ -20,7 +20,7 @@ const {
 } = require("../src/shell-integration");
 
 const EXE = "C:\\Apps\\PuthiFlow\\PuthiFlow.exe";
-const APP = "F:\\Development\\Projects\\PdfMaster";
+const APP = "F:\\Development\\Projects\\PuthiFlow";
 const EXTENSIONS = ["png", "jpg", "webp"];
 
 function plan(options = {}) {

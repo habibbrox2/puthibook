@@ -18,8 +18,8 @@ jest.mock("pdfjs-dist", () => ({
   getDocument: (...args) => mockGetDocument(...args),
 }));
 
-const Toolbar = require("../src/components/Toolbar").default;
-const PdfViewer = require("../src/components/PdfViewer").default;
+const Toolbar = require("../docs/legacy/Toolbar.unused").default;
+const PdfViewer = require("../docs/legacy/PdfViewer.unused").default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
