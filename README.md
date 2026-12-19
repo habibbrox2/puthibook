@@ -53,7 +53,7 @@ PuthiFlow is a desktop PDF viewer built with Electron, React, and pdfjs-dist. It
 
 | Component | Version |
 |-----------|---------|
-| Electron | ^30.0.0 |
+| Electron | ^30.5.1 |
 | React | ^18.2.0 |
 | pdfjs-dist | ^4.0.378 |
 | Electron Forge | 5.2.4 |
@@ -84,7 +84,7 @@ npm start
 # Build the NSIS installer
 npm run dist
 
-# Output: installer/PuthiFlow-Setup-1.0.0.exe
+# Output: installer/PuthiFlow-Setup-<version>.exe (currently 1.3.0)
 ```
 
 ### Portable Build

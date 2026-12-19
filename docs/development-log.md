@@ -66,3 +66,9 @@ Append concise entries for substantial work. Keep this file factual and do not i
 - Decisions: the remaining uncalled pdf-ops exports (watermarks, header/footer, page numbers, `replaceTextContent`, `searchAndRedact`, `addFormField`) are kept as a pure library surface for now - they are not reachable through IPC and have no runtime impact. Removing them is an optional follow-up.
 - Validation: `npx jest` 20 suites / 327 tests PASS; `npm run lint` PASS (0 errors, 15 warnings - down from 18).
 - Follow-up: PR-011 dependency triage needs an owner decision on upgrades.
+
+### 2026-12-19 - PR-016: documentation drift
+- Summary: README now states Electron ^30.5.1 and the real installer output; SECURITY.md supports 1.3.x; PRODUCT.md platform is Windows/Electron; `docs/architecture.md` is filled with verified architecture notes instead of the scaffold.
+- Changed areas: `README.md`, `SECURITY.md`, `PRODUCT.md`, `docs/architecture.md`.
+- Validation: documentation-only change reviewed with `git diff`; no runtime tests required.
+- Follow-up: PR-012 shortcut consistency.
