@@ -1,94 +1,250 @@
-# PuthiFlow Brand Guidelines
+# PuthiFlow Brand Guidelines (v2.0)
 
-## Brand
-- Product name: **PuthiFlow**
-- Category: PDF reader and document productivity application
-- Tagline: **Your Documents. Your Flow.**
-- Brand idea: Bengali literary heritage expressed through a clear, modern document workflow.
+## Brand Identity
+- **Product name**: PuthiFlow
+- **Category**: PDF reader and document productivity application
+- **Tagline**: **Your Documents. Your Flow.**
+- **Brand idea**: Bengali literary heritage (পুথি — manuscript/book) expressed through a clear, modern document workflow. The name combines "Puthi" (Bengali manuscript tradition) with "Flow" (seamless document processing).
 
-## Identity concept
-The mark combines an open book with upward-flowing page shapes. It represents reading, knowledge, document handling, and forward movement. Use the supplied SVG as the canonical source; do not redraw it independently.
+---
 
-## Color tokens
+## Visual Identity
+
+### Core Concept
+The mark represents an open manuscript (পুথি) with flowing pages — symbolizing reading, knowledge transfer, and forward movement in document processing. The Bengali-inspired letterform 'পু' crowns the book, with three ascending strokes representing flow and the three pillars: View, Edit, Organize.
+
+### Logo System
+
+| Asset | Purpose | File |
+|-------|---------|------|
+| **Primary Mark** | App icon, square placements, favicon | `puthiflow-mark.svg` |
+| **Wordmark** | Light backgrounds, headers, README | `puthiflow-logo.svg` |
+| **Animated Logo** | Empty state, launch screen, help | `puthiflow-logo-animated.svg` |
+| **Banner** | Store listings, release notes, README hero | `puthiflow-banner.svg` (1600×480) |
+
+**Usage Rules**
+- Use supplied SVG files as canonical sources; do not redraw
+- Clear space: ≥12% of mark width on all sides
+- Do not stretch, recolor, rotate, add shadows, or place on low-contrast backgrounds
+- Preserve original SVG files as master vectors
+
+---
+
+## Color System
+
+### Brand Palette (Core)
+
 | Token | Hex | Usage |
-|---|---|---|
-| Navy | #06264D | Primary brand, dark surfaces |
-| Ink | #0A2547 | Primary text |
-| River Blue | #078FCB | Primary action, links |
-| Flow Blue | #1767E8 | Accent gradient |
-| Book Orange | #FF9A32 | Small highlight only |
-| Paper | #F7F9FC | Main light surface |
-| Slate | #40536A | Secondary text |
-| Border | #DCE5EF | Dividers and outlines |
+|-------|-----|-------|
+| **Indigo 900** | `#06142E` | Primary brand, darkest surfaces, app background |
+| **Indigo 800** | `#0F1F4A` | Primary surfaces, card backgrounds |
+| **Indigo 600** | `#1E3A6E` | Secondary surfaces, hover states |
+| **Blue 500** | `#0EA5E9` | Primary actions, links, accent gradient start |
+| **Blue 600** | `#0284C7` | Primary action hover, accent gradient end |
+| **Amber 500** | `#F59E0B` | Highlight accent, warm accent gradient start |
+| **Amber 600** | `#F97316` | Highlight hover, warm accent gradient end |
+| **White** | `#FFFFFF` | Page surfaces, text on dark |
+| **Slate 50** | `#F7F9FC` | Light mode page background |
+| **Slate 100** | `#E8EDF5` | Light mode secondary surfaces |
+| **Slate 500** | `#4A5C7A` | Secondary text, muted elements |
+| **Slate 700** | `#334155` | Primary text (light mode) |
+| **Border** | `#DCE5EF` | Dividers, outlines (light mode) |
+
+### Gradients
+
+| Name | Definition | Usage |
+|------|------------|-------|
+| **Brand Blue** | `linear-gradient(90deg, #0EA5E9 0%, #3B82F6 100%)` | Wordmark "Flow", primary CTAs |
+| **Surface** | `linear-gradient(135deg, #0F1F4A 0%, #06142E 100%)` | App background, mark background |
+| **Page** | `linear-gradient(90deg, #FFFFFF 0%, #E8EDF5 100%)` | Page thumbnails, document surfaces |
+| **Accent** | `linear-gradient(90deg, #F59E0B 0%, #F97316 100%)` | Highlights, accent mark, success states |
+
+### Semantic Colors (UI States)
+
+| Role | Light | Dark | Usage |
+|------|-------|------|-------|
+| **Success** | `#059669` | `#10B981` | Saved, completed, valid |
+| **Warning** | `#D97706` | `#F59E0B` | Pending, caution |
+| **Danger** | `#DC2626` | `#EF4444` | Errors, destructive actions |
+| **Info** | `#0284C7` | `#38BDF8` | Links, helpful hints |
+
+### Accessibility
+- All text meets WCAG AA contrast (4.5:1) on brand surfaces
+- Amber never used as sole state indicator
+- Focus rings use Blue 500 at 3px width
+- Reduced motion respected for all animations
+
+---
 
 ## Typography
-- UI: Inter, Segoe UI, system sans-serif
-- Bengali: Noto Sans Bengali, fallback to system Bengali fonts
-- Wordmark: use the supplied SVG artwork; do not recreate it with arbitrary font weights.
 
-## Logo usage
-- Use `puthiflow-logo.svg` on light backgrounds.
-- Use `puthiflow-mark.svg` for square app/icon placements.
-- Keep clear space equal to at least 12% of the mark width.
-- Do not stretch, recolor, rotate, add shadows, or place on low-contrast backgrounds.
-- Preserve the original SVG files as the canonical vector masters.
+### Type Scale (Rem-based)
 
-## Banner
-- File: `assets/brand/puthiflow-banner.svg` (1600 × 480).
-- Use it for the README hero, release notes and store listings.
-- Keep the left third free of extra marks; the logo lockup sits there.
-- The banner is static. Use the animated logo when the surface needs movement.
+| Role | Size | Weight | Line Height | Usage |
+|------|------|--------|-------------|-------|
+| **Display** | 3.5rem (56px) | 800 | 1.1 | Hero headlines |
+| **Page Title** | 2rem (32px) | 700 | 1.2 | Page headers |
+| **Section** | 1.5rem (24px) | 600 | 1.3 | Section headers |
+| **Subsection** | 1.125rem (18px) | 600 | 1.4 | Subsection headers |
+| **Body Large** | 1.125rem (18px) | 400 | 1.7 | Important body text |
+| **Body** | 1rem (16px) | 400 | 1.6 | Default body text |
+| **Body Small** | 0.875rem (14px) | 400 | 1.5 | Secondary text |
+| **Caption** | 0.75rem (12px) | 400 | 1.4 | Labels, hints |
+| **Code** | 0.875rem (14px) | 400 | 1.5 | Monospace code |
 
-## Animated logo
-- File: `assets/brand/puthiflow-logo-animated.svg` (1120 × 300, same lockup as the light wordmark).
-- Motion: a soft glow behind the mark, a light sweep across the mark, and a slow float on the page shapes.
-- The file carries its own CSS animation and stops on `prefers-reduced-motion: reduce`.
-- Place it in the empty state, launch and help screens. Do not loop it in the top bar.
-- Do not redraw the lockup; edit the motion only inside this file.
+### Font Families
 
-## UI icon set
-- One sprite lives at the top of `src/index.html`: `<svg id="pf-icon-sprite">`. Every glyph in the window comes from it, including the top bar (menu, refresh, file, folder, save).
-- 33 symbols of 24 × 24, grouped in the sprite by job:
-  - Window chrome: `pf-menu`, `pf-refresh`
-  - Documents: `pf-folder`, `pf-file`, `pf-save`
-  - Page tools: `pf-merge`, `pf-plus`, `pf-minus`, `pf-swap`, `pf-trash`
-  - Images and export: `pf-image`, `pf-image-pdf`, `pf-pin`, `pf-export`, `pf-export-all`
-  - Editor tools: `pf-pointer`, `pf-select`, `pf-highlight`, `pf-underline`, `pf-strikeout`, `pf-draw`, `pf-text`, `pf-edit-text`, `pf-note`, `pf-sign`
-  - Navigation: `pf-print`, `pf-close`, `pf-chevron-left`, `pf-chevron-right`, `pf-chevron-up`, `pf-chevron-down`, `pf-fit`, `pf-rotate`
-- Use it as `<svg class="ico" aria-hidden="true"><use href="#pf-name"></use></svg>`.
-- Size comes from the class, not the symbol: `ico` 16px (top bar, toolbar), `si-ico` 17px (sidebar), `mi-ico` 18px in a 22px column (menu).
-- Stroke is 1.8px and follows `currentColor`; never hard-code a colour in an icon.
-- Do not use emoji as interface icons.
+| Purpose | Stack |
+|---------|-------|
+| **UI Sans** | `Inter, "Segoe UI", system-ui, -apple-system, sans-serif` |
+| **Bengali** | `"Noto Sans Bengali", "Nirmala UI", "Vrinda", sans-serif` |
+| **Wordmark** | Custom SVG artwork only — do not recreate with fonts |
+| **Monospace** | `"JetBrains Mono", "Fira Code", "Consolas", monospace` |
 
-## Windows icon exports
-- Generator: `generate_icon.py` at the project root.
-- Source: `assets/brand/puthiflow-mark.svg`.
-- Rasterizer: installed Google Chrome or Microsoft Edge headless renderer.
-- Python dependency: Pillow.
-- PNG exports: `assets/brand/icon-pngs/puthiflow-icon-{16,24,32,48,64,128,256,512}.png`.
-- Windows ICO: `assets/brand/puthiflow.ico`, containing 16, 24, 32, 48, 64, 128 and 256 px frames.
-- Regenerate after changing the SVG: `python generate_icon.py`.
-- The generator validates dimensions and confirms each output contains non-blank artwork.
-- Do not rename a PNG to `.ico`; regenerate the actual multi-resolution ICO.
+### Wordmark Treatment
+- **Puthi**: Indigo 900 (`#0A2547`), weight 800
+- **Flow**: Brand Blue gradient (`#0EA5E9 → #3B82F6`), weight 800
+- Letter-spacing: `-0.05em` for display, `-0.02em` for body
+- Never reproduce wordmark with arbitrary fonts — use supplied SVG
 
-## Application integration
-- Electron BrowserWindow icon: `src/main.js` -> `assets/brand/puthiflow.ico`.
-- Electron Forge packager icon: `forge.config.js`.
-- electron-builder Windows/NSIS icon: `package.json` -> `build.win.icon`, installer and uninstaller icon settings.
-- Renderer favicon and header mark: `src/index.html` -> `puthiflow-mark.svg`.
-- Keep these references aligned with the canonical asset names.
+---
 
-## Product naming
+## Icon System
+
+### Sprite: `pf-icon-sprite` (in `src/index.html`)
+- **33 symbols**, 24×24 viewBox, grouped by function
+- Stroke: 1.8px, `currentColor`, round cap/join
+- Never hardcode colors — stroke follows parent `color`
+- Three size classes:
+  - `.ico` — 16px (topbar, toolbar)
+  - `.si-ico` — 17px (sidebar)
+  - `.mi-ico` — 18px in 22px column (menus)
+
+### Categories
+| Group | Icons |
+|-------|-------|
+| Window | `pf-menu`, `pf-refresh`, `pf-close` |
+| Navigation | `pf-chevron-left`, `pf-chevron-right`, `pf-chevron-up`, `pf-chevron-down` |
+| Documents | `pf-folder`, `pf-file`, `pf-save`, `pf-merge`, `pf-plus`, `pf-minus`, `pf-swap`, `pf-trash` |
+| Images | `pf-image`, `pf-image-pdf`, `pf-pin`, `pf-export`, `pf-export-all` |
+| Editor | `pf-pointer`, `pf-select`, `pf-highlight`, `pf-underline`, `pf-strikeout`, `pf-draw`, `pf-text`, `pf-edit-text`, `pf-note`, `pf-sign`, `pf-shape`, `pf-link`, `pf-redact` |
+| Text Formatting | `pf-bold`, `pf-italic`, `pf-underline-text`, `pf-strikethrough-text`, `pf-align-left`, `pf-align-center`, `pf-align-right`, `pf-align-justify`, `pf-eraser`, `pf-format-clear` |
+| Page Tools | `pf-print`, `pf-fit`, `pf-rotate`, `pf-crop`, `pf-background`, `pf-thumbnails` |
+
+---
+
+## UI Components
+
+### Buttons
+| Variant | Background | Border | Text | Usage |
+|---------|------------|--------|------|-------|
+| **Primary** | Brand Blue gradient | None | White | Main CTAs |
+| **Secondary** | Slate 100 / Indigo 800 | Slate 300 / Indigo 600 | Slate 700 / White | Secondary actions |
+| **Ghost** | Transparent | Transparent | Slate 700 / Slate 300 | Tertiary, inline |
+| **Danger** | White / Indigo 800 | Red 500 | Red 600 / Red 400 | Destructive |
+| **Icon** | Transparent | Transparent | CurrentColor | Icon-only |
+
+**States**: Hover (brighten 10%), Active (scale 0.98), Focus (3px Blue 500 ring), Disabled (40% opacity)
+
+### Inputs
+- Height: 40px (desktop), 44px (touch)
+- Border: 1px Slate 300 / Indigo 600
+- Radius: 8px
+- Focus: 3px Blue 500 ring
+- Placeholder: Slate 400
+
+### Cards
+- Background: White / Indigo 800
+- Border: 1px Slate 200 / Indigo 700
+- Radius: 12px
+- Shadow: `0 1px 3px rgba(6, 20, 46, 0.08)` (light) / `0 1px 3px rgba(0,0,0,0.3)` (dark)
+
+### Sidebar
+- Width: 240px (collapsed: 64px)
+- Background: Slate 50 / Indigo 900
+- Border: 1px right/left
+
+### Toolbar
+- Height: 48px
+- Background: White / Indigo 800 with subtle gradient
+- Border: 1px bottom
+
+---
+
+## Motion & Animation
+
+### Principles
+- Motion answers user action (opening, expanding, confirming)
+- One orchestrated moment per screen — no scattered effects
+- Respect `prefers-reduced-motion: reduce` (disable all non-essential animation)
+
+### Timing
+| Motion | Duration | Easing | Usage |
+|--------|----------|--------|-------|
+| **Fast** | 150ms | `cubic-bezier(0.4, 0, 0.2, 1)` | Hover, focus, press |
+| **Standard** | 280ms | `cubic-bezier(0.4, 0, 0.2, 1)` | Panel open/close, modal |
+| **Slow** | 350ms | `cubic-bezier(0.4, 0, 0.2, 1)` | Page transitions |
+
+### Logo Animation (Animated Logo)
+- **Glow Pulse**: 3s ease-in-out, infinite — soft glow on mark
+- **Light Sweep**: 4s ease-in-out, infinite — diagonal light across mark
+- **Page Float**: 6s ease-in-out, infinite, staggered — pages float up/down
+- **Stops** on `prefers-reduced-motion: reduce`
+
+---
+
+## Application Integration
+
+### Electron App
+- `BrowserWindow` icon: `assets/brand/puthiflow.ico`
+- Forge packager: `forge.config.js` → icon
+- electron-builder: `package.json` → `build.win.icon`
+- Installer/uninstaller icons configured
+
+### Web/Renderer
+- Favicon: `puthiflow-mark.svg`
+- Header mark: `puthiflow-mark.svg`
+- Empty state: `puthiflow-logo-animated.svg`
+- Banner: `puthiflow-banner.svg`
+
+---
+
+## Asset Generation
+
+### ICO Generator
+```bash
+python generate_icon.py
+```
+- Source: `assets/brand/puthiflow-mark.svg`
+- Requires: Pillow + Chrome/Edge headless
+- Outputs: `assets/brand/icon-pngs/puthiflow-icon-{16..512}.png` + `puthiflow.ico`
+
+### Regeneration Checklist
+After changing `puthiflow-mark.svg`:
+1. Run `python generate_icon.py`
+2. Update `puthiflow-logo.svg` (wordmark uses same mark)
+3. Update `puthiflow-logo-animated.svg` (mark at scale 0.5)
+4. Update `puthiflow-banner.svg` (mark at scale 0.55)
+5. Verify all sizes render correctly
+
+---
+
+## Product Naming
 - PuthiFlow Reader
 - PuthiFlow Editor
 - PuthiFlow Cloud
 - PuthiFlow AI
 - PuthiFlow Workspace
 
-## Accessibility
-- Maintain WCAG AA contrast for UI text and controls.
-- Do not use Book Orange as the only indicator of state.
-- Provide accessible names for icon-only controls.
+---
 
-## Legal status
+## Legal
 PuthiFlow is a working brand name. Trademark clearance, domain registration, and app-store namespace checks are separate tasks; no rights or registrations are implied by these assets.
+
+---
+
+## Changelog
+| Version | Date | Changes |
+|---------|------|---------|
+| 2.0 | 2026-12-17 | Complete redesign: new mark, palette, typography, icon system, motion |
+| 1.0 | 2026-11-15 | Initial brand guidelines |

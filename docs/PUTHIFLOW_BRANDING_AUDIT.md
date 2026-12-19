@@ -1,7 +1,7 @@
 # PuthiFlow Branding Asset Audit & Repair
 
 **Date:** 2026-12-09  
-**Project:** `F:\Development\Projects\PdfMaster`  
+**Project:** `F:\Development\Projects\PuthiFlow`  
 **Device:** ALIF-HOME  
 **Branch:** `clean-main`  
 **Base state:** `clean-main...origin/main` before changes; working tree was clean.

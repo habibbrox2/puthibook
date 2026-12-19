@@ -24,7 +24,7 @@ jest.mock("electron", () => ({
       return [];
     }
   },
-  ipcMain: { handle: jest.fn() },
+  ipcMain: { handle: jest.fn(), on: jest.fn() },
   dialog: {},
   shell: { openExternal: jest.fn() },
 }));

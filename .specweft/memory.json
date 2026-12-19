@@ -45,7 +45,7 @@
         "tests/mainProcess.test.js",
         "tests/renderer.test.js"
       ],
-      "reviewPath": "F:\\Development\\Projects\\PdfMaster\\.specweft\\reports\\2026-12-09T07-21-00.137Z-puthiflow-runtime-and-branding-changes.md",
+      "reviewPath": "F:\\Development\\Projects\\PuthiFlow\\.specweft\\reports\\2026-12-09T07-21-00.137Z-puthiflow-runtime-and-branding-changes.md",
       "nextThreadPrompt": "从这条 SpecWeft 记忆继续。 当前 diff 修改了 17 个文件，新增 473 行，删除 63 行。 影响范围：config, runtime code, src/, project file, docs, assets/。 修改文件：package.json, src/components/PdfViewer.js, src/components/Toolbar.js, src/index.html, src/main.js, src/preload.js, .eslintrc.json, assets/brand/BRAND_GUIDELINES.md。 请先解释上一次修改，再检查当前 git diff 后继续推进。",
       "id": "f08d4e94f90168d3",
       "createdAt": "2026-12-09T07:21:00.141Z",

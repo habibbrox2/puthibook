@@ -140,4 +140,24 @@ describe("layerOffsetForBox", () => {
     // Display (10, 20): viewportToPagePoint -> { x: 20, y: 10 }.
     expect(layerOffsetForBox({ left: 10, top: 20 }, view)).toEqual({ x: 20, y: 790 });
   });
+
+  test("accounts for 180° and 270° viewport rotations", () => {
+    const base = { pageWidth: 600, pageHeight: 800, scale: 1 };
+    // 180°: page point { x: 600 - 10, y: 20 } -> layer y = 800 - 20.
+    expect(layerOffsetForBox({ left: 10, top: 20 }, { ...base, rotation: 180 })).toEqual({
+      x: 590,
+      y: 780,
+    });
+    // 270°: page point { x: 600 - 20, y: 800 - 10 } -> layer y = 800 - 790.
+    expect(layerOffsetForBox({ left: 10, top: 20 }, { ...base, rotation: 270 })).toEqual({
+      x: 580,
+      y: 10,
+    });
+  });
+
+  test("keeps the mapping correct at non-integer zoom levels", () => {
+    const view = { pageWidth: 600, pageHeight: 800, rotation: 0, scale: 1.5 };
+    // Display (30, 45) -> page (20, 770) -> layer (30, 45).
+    expect(layerOffsetForBox({ left: 30, top: 45 }, view)).toEqual({ x: 30, y: 45 });
+  });
 });

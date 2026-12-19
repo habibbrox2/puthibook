@@ -6,14 +6,15 @@
  *
  *   node scripts/make-editor-corpus.mjs
  *
- * Bangla Unicode / Bijoy *text-layer* fixtures are intentionally absent:
- * embedding a real Bengali font needs fontkit (not in this repo), and a naive
- * raster render without text shaping misrenders conjuncts. They are recorded
- * as deferred in the manifest for the E3 feasibility spike.
+ * Bangla Unicode fixtures use the bundled Noto Sans Bengali font (fontkit is a
+ * project dependency). pdf-lib does not shape text, so these fixtures prove
+ * the *text layer* (extraction/detection), not visual conjunct rendering. The
+ * legacy Bijoy fixture stays deferred until a font-backed encoding map exists.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as fontkit from "fontkit";
 import {
   PDFDocument,
   StandardFonts,
@@ -155,13 +156,43 @@ async function build() {
     manifest.push(await save(doc, "08-a3-landscape.pdf", "Non-A4 page size in coordinate transforms", true));
   }
 
+  // 09 - Bangla Unicode text layer (bundled Noto Sans Bengali).
+  {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const font = await doc.embedFont(
+      readFileSync(join(ROOT, "assets", "fonts", "NotoSansBengali-Regular.ttf"))
+    );
+    const page = doc.addPage(A4);
+    page.drawText("পুথিফ্লো: বাংলা লেখা পরীক্ষা", { x: 72, y: 740, size: 20, font });
+    page.drawText("এই পাতাটি বাংলা ইউনিকোড টেক্সট লেয়ারের জন্য তৈরি।", {
+      x: 72,
+      y: 700,
+      size: 14,
+      font,
+    });
+    manifest.push(
+      await save(doc, "09-bangla-unicode.pdf", "Bangla Unicode text layer (Noto Sans Bengali)", true)
+    );
+  }
+
+  // 11 - mixed Bangla + English on one page.
+  {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const bangla = await doc.embedFont(
+      readFileSync(join(ROOT, "assets", "fonts", "NotoSansBengali-Regular.ttf"))
+    );
+    const latin = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage(A4);
+    page.drawText("PuthiFlow mixed script fixture", { x: 72, y: 760, size: 18, font: latin });
+    page.drawText("বাংলা এবং English একসাথে", { x: 72, y: 730, size: 16, font: bangla });
+    manifest.push(
+      await save(doc, "11-mixed-bangla-english.pdf", "Mixed Bangla-English line grouping", true)
+    );
+  }
+
   const deferred = [
-    {
-      file: "09-bangla-unicode.pdf",
-      status: "deferred",
-      reason:
-        "Needs an embedded Bengali font (fontkit absent from repo) for a faithful text layer; naive rasterization misrenders conjuncts (verified with Pillow/Nirmala, no libraqm). E3 spike must evaluate the font-embedding pipeline.",
-    },
     {
       file: "10-bijoy-legacy.pdf",
       status: "deferred",

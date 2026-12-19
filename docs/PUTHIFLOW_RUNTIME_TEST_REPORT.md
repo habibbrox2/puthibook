@@ -42,7 +42,7 @@ builds, publishing or distributing the application.
 
 | Item | Value |
 | --- | --- |
-| Working directory | `F:\Development\Projects\PdfMaster` |
+| Working directory | `F:\Development\Projects\PuthiFlow` |
 | OS | Windows (win32, x64) |
 | Node | v24.22.1 |
 | Electron | 30.5.1 |

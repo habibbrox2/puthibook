@@ -1,10 +1,10 @@
-# Product
+﻿# Product
 
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
 
-web
+windows (Electron desktop)
 
 ## Stack
 
@@ -42,7 +42,7 @@ A lightweight, secure PDF viewer/editor that balances comprehensive editing feat
 - Form field detection and filling (including Bijoy/Bangla Unicode support)
 - OCR via Tesseract.js for scanned PDFs making them searchable
 - Structural editing: merge multiple PDFs, insert/replace/delete pages
-- Page rotation (90° increments)
+- Page rotation (90Â° increments)
 - Image and signature stamp placement with move/resize/rotate
 - Export individual pages as PNG images
 - Export form field values as JSON
@@ -70,7 +70,7 @@ A lightweight, secure PDF viewer/editor that balances comprehensive editing feat
 
 - Source code in `src/` directory (Electron + React)
 - Brand assets in `assets/brand/`
-- Installer script: `PuthiFlow-Installer.nsi`
+- Installer script: `build/installer.nsh` (electron-builder NSIS include; legacy NSIS script archived under `docs/reports/legacy/`)
 - Sample PDF: `test.pdf` (fallback sample for the app and `scripts/make-sample-pdf.mjs`)
 - Package configuration: `package.json`, `forge.config.js`
 - Test artifacts: `test-artifacts/`
@@ -89,4 +89,4 @@ A lightweight, secure PDF viewer/editor that balances comprehensive editing feat
 - Keyboard navigation support (Tab order, accelerator keys)
 - High contrast aware UI
 - Screen reader compatible labels and roles
-- Color contrast ≥ 4.5:1 for body/placeholder text
+- Color contrast â‰¥ 4.5:1 for body/placeholder text

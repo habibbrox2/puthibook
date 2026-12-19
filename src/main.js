@@ -2,6 +2,9 @@
 const path = require("path");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
+const { writeFileAtomic } = require("./atomic-write");
+const { createCloseGuard } = require("./close-guard");
+const { parseExternalUrl } = require("./external-url");
 const {
   createPathAuthorizer,
   isAllowedNavigation,
@@ -66,6 +69,12 @@ const guardedIpcMain = { handle: handleIpc };
 
 
 let mainWindow = null;
+/** The renderer's unsaved-changes flag, kept here for the close guard. */
+let rendererDirty = false;
+/** Set once the close decision is made, so the real close is not intercepted. */
+let allowClose = false;
+/** Resolver for the renderer's answer to a save-on-close request. */
+let pendingSaveResolver = null;
 /** Files handed over by Windows (Explorer verbs, "Open with", a second launch). */
 let pendingLaunch = null;
 let launchTimer = null;
@@ -441,7 +450,8 @@ function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    const external = parseExternalUrl(url);
+    if (external) shell.openExternal(external);
     return { action: "deny" };
   });
 
@@ -451,15 +461,32 @@ function createWindow() {
   const navigatePolicy = (event, url) => {
     if (isAllowedNavigation(url, INDEX_FILE)) return;
     event.preventDefault();
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    const external = parseExternalUrl(url);
+    if (external) shell.openExternal(external);
   };
   mainWindow.webContents.on("will-navigate", navigatePolicy);
   mainWindow.webContents.on("will-redirect", navigatePolicy);
 
   mainWindow.loadFile(INDEX_FILE);
 
+  const handleClose = createCloseGuard({
+    isDirty: () => rendererDirty,
+    askUser: askCloseChoice,
+    requestSave: requestRendererSave,
+    onDecide: () => {
+      allowClose = true;
+      if (mainWindow) mainWindow.close();
+    },
+  });
+  mainWindow.on("close", (event) => {
+    if (allowClose) return;
+    void handleClose(event);
+  });
+
   mainWindow.on("closed", () => {
     mainWindow = null;
+    allowClose = false;
+    rendererDirty = false;
   });
 
   return mainWindow;
@@ -506,7 +533,7 @@ handleIpc("puthiflow:save-pdf", async (event, payload) => {
   if (result.canceled || !result.filePath) return { canceled: true };
   const target = /\.pdf$/i.test(result.filePath) ? result.filePath : `${result.filePath}.pdf`;
   const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
-  fs.writeFileSync(target, buf);
+  writeFileAtomic(target, buf);
   return { canceled: false, filePath: target };
 });
 
@@ -528,9 +555,55 @@ handleIpc("puthiflow:save-json", async (event, payload) => {
   });
   if (result.canceled || !result.filePath) return { canceled: true };
   const target = /\.json$/i.test(result.filePath) ? result.filePath : `${result.filePath}.json`;
-  fs.writeFileSync(target, text, "utf8");
+  writeFileAtomic(target, text, "utf8");
   return { canceled: false, filePath: target };
 });
+
+// Unsaved-state handshake with the renderer. The close guard needs to know
+// whether edits are pending and whether a requested save succeeded.
+ipcMain.on("puthiflow:dirty-state", (event, dirty) => {
+  assertTrustedSender(event);
+  rendererDirty = Boolean(dirty);
+});
+
+ipcMain.on("puthiflow:save-finished", (event, result) => {
+  assertTrustedSender(event);
+  const resolve = pendingSaveResolver;
+  pendingSaveResolver = null;
+  if (resolve) resolve(result);
+});
+
+/** Asks the renderer to run its normal save flow; resolves with the outcome. */
+function requestRendererSave() {
+  if (!mainWindow) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingSaveResolver = null;
+      resolve(false);
+    }, 60 * 1000);
+    pendingSaveResolver = (result) => {
+      clearTimeout(timer);
+      resolve(Boolean(result && result.saved));
+    };
+    mainWindow.webContents.send("puthiflow:request-save");
+  });
+}
+
+/** The close dialog: save, discard, or stay. */
+async function askCloseChoice() {
+  const { response } = await dialog.showMessageBox(mainWindow || undefined, {
+    type: "warning",
+    buttons: ["Save", "Discard", "Cancel"],
+    defaultId: 0,
+    cancelId: 2,
+    title: "Unsaved changes",
+    message: "You have unsaved changes.",
+    detail: "Save them before closing, discard them, or cancel.",
+  });
+  if (response === 0) return "save";
+  if (response === 1) return "discard";
+  return "cancel";
+}
 
 /* ------------------------------------------------------------------ */
 /* OCR                                                                 */
@@ -662,13 +735,6 @@ handleIpc("puthiflow:add-ocr-text-layer", async (event, payload) => {
 // reading and writing the info dictionary is a plain bytes-in/bytes-out call.
 
 const MAX_METADATA_SOURCE_BYTES = 128 * 1024 * 1024;
-const MAX_METADATA_CHARS = 4096;
-const METADATA_TEXT_FIELDS = ["title", "author", "subject", "keywords"];
-const METADATA_SETTERS = {
-  title: "setTitle",
-  author: "setAuthor",
-  subject: "setSubject",
-};
 
 function assertMetadataSource(bytes) {
   if (!isValidPdfBytes(bytes)) throw new Error("No valid PDF data supplied.");
@@ -676,12 +742,6 @@ function assertMetadataSource(bytes) {
   if (length > MAX_METADATA_SOURCE_BYTES) {
     throw new Error("This PDF is too large to edit its properties.");
   }
-}
-
-function metadataText(value, field) {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new Error(`${field} must be text.`);
-  return value.slice(0, MAX_METADATA_CHARS);
 }
 
 handleIpc("puthiflow:get-metadata", async (event, payload) => {
@@ -702,30 +762,6 @@ handleIpc("puthiflow:get-metadata", async (event, payload) => {
     creationDate: date(doc.getCreationDate()),
     modificationDate: date(doc.getModificationDate()),
   };
-});
-
-handleIpc("puthiflow:set-metadata", async (event, payload) => {
-  const { bytes, metadata } = payload || {};
-  assertMetadataSource(bytes);
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-    throw new Error("No document properties supplied.");
-  }
-  const { PDFDocument } = require("pdf-lib");
-  const doc = await PDFDocument.load(toBuffer(bytes), { ignoreEncryption: true });
-  let changed = 0;
-  for (const field of METADATA_TEXT_FIELDS) {
-    const value = metadataText(metadata[field], field);
-    if (value === null) continue;
-    if (field === "keywords") {
-      // pdf-lib stores Keywords as an array and joins it back with a space.
-      doc.setKeywords(value.split(/\s+/).filter(Boolean));
-    } else {
-      doc[METADATA_SETTERS[field]](value);
-    }
-    changed += 1;
-  }
-  if (!changed) throw new Error("No document properties supplied.");
-  return { bytes: await doc.save() };
 });
 
 // Batch combining and image-to-PDF conversion deliberately have no IPC channel:
@@ -776,7 +812,7 @@ handleIpc("puthiflow:save-image", async (event, payload) => {
   const target = /\.png$/i.test(result.filePath)
     ? result.filePath
     : `${result.filePath}.png`;
-  fs.writeFileSync(target, toBuffer(bytes));
+  writeFileAtomic(target, toBuffer(bytes));
   return { canceled: false, filePath: target };
 });
 
@@ -809,7 +845,7 @@ handleIpc("puthiflow:save-images", async (event, payload) => {
       throw new Error("Invalid image data in export batch.");
     }
     const target = path.join(folder, normalizePngName(image.name));
-    fs.writeFileSync(target, toBuffer(image.bytes));
+    writeFileAtomic(target, toBuffer(image.bytes));
     written.push(target);
   }
   return { canceled: false, folder, files: written };

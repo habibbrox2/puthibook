@@ -109,16 +109,6 @@ const api = {
     return ipcRenderer.invoke("puthiflow:get-metadata", { bytes });
   },
 
-  setMetadata: async (bytes, metadata) => {
-    if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
-      throw new Error("Invalid PDF data.");
-    }
-    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-      throw new Error("Invalid metadata.");
-    }
-    return ipcRenderer.invoke("puthiflow:set-metadata", { bytes, metadata });
-  },
-
   getPendingFile: async () => {
     return ipcRenderer.invoke("puthiflow:get-pending-file");
   },
@@ -155,6 +145,23 @@ const api = {
       return { name: image.name, bytes: image.bytes };
     });
     return ipcRenderer.invoke("puthiflow:save-images", { folder, images: safeImages });
+  },
+
+  reportDirtyState: (dirty) => {
+    ipcRenderer.send("puthiflow:dirty-state", Boolean(dirty));
+  },
+
+  onRequestSave: (callback) => {
+    if (typeof callback !== "function") return () => {};
+    const handler = () => callback();
+    ipcRenderer.on("puthiflow:request-save", handler);
+    return () => ipcRenderer.removeListener("puthiflow:request-save", handler);
+  },
+
+  reportSaveFinished: (result) => {
+    ipcRenderer.send("puthiflow:save-finished", {
+      saved: Boolean(result && result.saved),
+    });
   },
 
   getSamplePdf: async () => {
