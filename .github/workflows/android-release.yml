@@ -36,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag_name || github.ref }}
 
       - id: v
         name: Resolve version
@@ -75,11 +77,12 @@ jobs:
       - name: Release key
         env:
           KEYSTORE_BASE64: ${{ secrets.PDFCRAFT_KEYSTORE_BASE64 }}
+          RELEASE_MODE: ${{ steps.v.outputs.release_mode }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
             echo "PDFCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+          elif [ "$RELEASE_MODE" = tag ]; then
             echo "::error::No release key: a release is never signed with the debug key"
             exit 1
           else
@@ -133,22 +136,27 @@ jobs:
   release:
     name: GitHub Release
     needs: apk
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || inputs.tag_name != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
+      TAG_NAME: ${{ inputs.tag_name || github.ref_name }}
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: release-apk
           path: dist
 
-      - name: Draft the release
+      - name: Publish release assets
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "## What's Changed" -- dist/*
-          echo "Draft **$GITHUB_REF_NAME** is ready: fill in What's Changed and publish it." >>"$GITHUB_STEP_SUMMARY"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/* --clobber
+          else
+            gh release create "$TAG_NAME" --draft --verify-tag --title "$TAG_NAME" --notes "## What's Changed" -- dist/*
+          fi
+          echo "Release **$TAG_NAME** updated with Android APK assets." >>"$GITHUB_STEP_SUMMARY"
 
 
