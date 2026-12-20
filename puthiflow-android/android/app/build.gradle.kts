@@ -6,9 +6,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The Rust half of the app: this Gradle project is the android/ folder of the `pdfcraft-android`
-// crate (apps/pdfcraft-android), which sits in the PdfCraft cargo workspace two folders up.
-val cargoWorkspaceDir: File = rootDir.parentFile.parentFile.parentFile
+// The Rust half of the app: this Gradle project lives in `puthiflow-android/android`; its cargo
+// workspace root is `puthiflow-android`, one folder up.
+val cargoWorkspaceDir: File = rootDir.parentFile
 val rustAbis: List<String> =
     providers.gradleProperty("pdfcraft.abis").getOrElse("arm64-v8a,x86_64").split(',').map { it.trim() }.filter { it.isNotEmpty() }
 val minApi = 29

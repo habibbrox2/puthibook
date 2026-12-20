@@ -26,7 +26,7 @@ words are PdfCraft's own.
 | `src/tests.rs` | Host tests of that API (`cargo test -p pdfcraft-android`) |
 | `uniffi.toml` | Bindings config: the Kotlin package `io.github.artcraftandroid.pdfcraft.core` |
 | `bindgen/` | `uniffi-bindgen`, pinned to the crate's UniFFI release; the Android build runs it |
-| `android/` | The Android Studio project (Gradle, Kotlin, Compose) |
+| `../../android/` | The Android Studio project (Gradle, Kotlin, Compose) |
 
 ## Build and run
 
@@ -40,10 +40,10 @@ You need:
   models` in the full PdfCraft workspace). Without them the app builds and Recognize text says it
   isn't installed
 
-Then open `android` in Android Studio and press Run, or from a terminal:
+Then open `../../android` in Android Studio and press Run, or from a terminal:
 
 ```sh
-cd android
+cd ../../android
 ./gradlew installRelease                                # phone (arm64) and emulator (x86_64) libraries
 ./gradlew installRelease -Ppdfcraft.abis=arm64-v8a      # just the phone's: half the Rust build time
 ./gradlew installRelease -Ppdfcraft.abis=armeabi-v7a    # a 32-bit ARM phone
