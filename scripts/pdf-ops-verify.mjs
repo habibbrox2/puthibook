@@ -19,7 +19,7 @@ const { makePdf } = require(join(ROOT, "tests", "helpers", "pdfFixtures.cjs"));
 const ops = await import(
   new URL("../src/pdf-ops.js", import.meta.url).href
 );
-const { PDFDocument } = await import(
+const { PDFDocument, PDFName, PDFNumber } = await import(
   new URL("../src/vendor/pdf-lib/pdf-lib.esm.min.js", import.meta.url).href
 );
 
@@ -631,6 +631,141 @@ try {
     backgroundRejected = /invalid background color/i.test(err.message);
   }
   check("setBackground rejects an invalid colour", backgroundRejected);
+
+  // -------- bookmarks --------
+  const bookmarked = await ops.addBookmark(base, {
+    title: "Chapter 1",
+    pageIndex: 1,
+  });
+  const bookmarkedDoc = await PDFDocument.load(bookmarked);
+  const outlines = bookmarkedDoc.context.lookup(
+    bookmarkedDoc.catalog.get(PDFName.of("Outlines"))
+  );
+  const firstOutlineRef = outlines ? outlines.get(PDFName.of("First")) : null;
+  const firstOutline = firstOutlineRef
+    ? bookmarkedDoc.context.lookup(firstOutlineRef)
+    : null;
+  const outlineDest = firstOutline ? firstOutline.get(PDFName.of("Dest")) : null;
+  const outlineTitle = firstOutline
+    ? firstOutline.get(PDFName.of("Title"))?.decodeText?.()
+    : "";
+  check(
+    "addBookmark adds an outline entry for the chosen page",
+    Boolean(firstOutline) &&
+      outlineTitle === "Chapter 1" &&
+      outlines.lookup(PDFName.of("Count"), PDFNumber)?.asNumber() === 1 &&
+      outlineDest &&
+      outlineDest.get(0) === bookmarkedDoc.getPage(1).ref
+  );
+
+  const bookmarkedTwice = await ops.addBookmark(bookmarked, {
+    title: "অধ্যায় ২",
+    pageIndex: 0,
+  });
+  const bookmarkedTwiceDoc = await PDFDocument.load(bookmarkedTwice);
+  const outlinesTwice = bookmarkedTwiceDoc.context.lookup(
+    bookmarkedTwiceDoc.catalog.get(PDFName.of("Outlines"))
+  );
+  const firstTwice = bookmarkedTwiceDoc.context.lookup(
+    outlinesTwice.get(PDFName.of("First"))
+  );
+  const secondTwice = bookmarkedTwiceDoc.context.lookup(
+    outlinesTwice.get(PDFName.of("Last"))
+  );
+  check(
+    "addBookmark appends multiple bookmarks in order",
+    outlinesTwice.lookup(PDFName.of("Count"), PDFNumber)?.asNumber() === 2 &&
+      firstTwice.get(PDFName.of("Next")) ===
+        outlinesTwice.get(PDFName.of("Last")) &&
+      secondTwice.get(PDFName.of("Prev")) ===
+        outlinesTwice.get(PDFName.of("First")) &&
+      secondTwice.get(PDFName.of("Title"))?.decodeText?.() === "অধ্যায় ২"
+  );
+
+  let bookmarkRangeRejected = false;
+  try {
+    await ops.addBookmark(base, { title: "Bad page", pageIndex: 5 });
+  } catch (err) {
+    bookmarkRangeRejected = /does not exist/i.test(err.message);
+  }
+  check("addBookmark rejects out-of-range pages", bookmarkRangeRejected);
+
+  let bookmarkTitleRejected = false;
+  try {
+    await ops.addBookmark(base, { title: "   ", pageIndex: 0 });
+  } catch (err) {
+    bookmarkTitleRejected = /title cannot be empty/i.test(err.message);
+  }
+  check("addBookmark rejects an empty title", bookmarkTitleRejected);
+
+  // -------- attachments --------
+  const attachmentText = "PuthiFlow attachment payload";
+  const attached = await ops.attachFileToPdf(base, {
+    name: "notes.txt",
+    bytes: Buffer.from(attachmentText, "utf8"),
+    description: "Meeting notes",
+  });
+  const attachedDoc = await PDFDocument.load(attached);
+  const namesRef = attachedDoc.catalog.get(PDFName.of("Names"));
+  const namesDict = namesRef ? attachedDoc.context.lookup(namesRef) : null;
+  const embeddedRef = namesDict ? namesDict.get(PDFName.of("EmbeddedFiles")) : null;
+  const embeddedDict = embeddedRef ? attachedDoc.context.lookup(embeddedRef) : null;
+  const embeddedNames = embeddedDict ? embeddedDict.get(PDFName.of("Names")) : null;
+  const embeddedPairs = embeddedNames ? attachedDoc.context.lookup(embeddedNames) : null;
+  const specRef =
+    embeddedPairs && embeddedPairs.size() >= 2 ? embeddedPairs.get(1) : null;
+  const spec = specRef ? attachedDoc.context.lookup(specRef) : null;
+  const ef = spec ? spec.get(PDFName.of("EF")) : null;
+  const streamRef = ef ? ef.get(PDFName.of("F")) : null;
+  const stream = streamRef ? attachedDoc.context.lookup(streamRef) : null;
+  const streamText = stream ? Buffer.from(stream.getContents()).toString("utf8") : "";
+  check(
+    "attachFileToPdf embeds the file name and bytes",
+    Boolean(spec) &&
+      spec.get(PDFName.of("F"))?.decodeText?.() === "notes.txt" &&
+      streamText === attachmentText,
+    `${spec ? spec.toString() : "missing"}; ${streamText}`
+  );
+  check(
+    "attachFileToPdf keeps the source document pages",
+    attachedDoc.getPageCount() === 2
+  );
+
+  const attachedTwice = await ops.attachFileToPdf(attached, {
+    name: "data.bin",
+    bytes: Uint8Array.from([0, 1, 2, 3, 255]),
+  });
+  const attachedTwiceDoc = await PDFDocument.load(attachedTwice);
+  const twiceNames = attachedTwiceDoc.context.lookup(
+    attachedTwiceDoc.catalog.get(PDFName.of("Names"))
+  );
+  const twiceEmbedded = attachedTwiceDoc.context.lookup(
+    twiceNames.get(PDFName.of("EmbeddedFiles"))
+  );
+  const twicePairs = attachedTwiceDoc.context.lookup(
+    twiceEmbedded.get(PDFName.of("Names"))
+  );
+  check(
+    "attachFileToPdf keeps earlier attachments",
+    twicePairs.size() === 4,
+    String(twicePairs?.size?.())
+  );
+
+  let attachmentEmptyRejected = false;
+  try {
+    await ops.attachFileToPdf(base, { name: "empty.txt", bytes: new Uint8Array() });
+  } catch (err) {
+    attachmentEmptyRejected = /attachment is empty/i.test(err.message);
+  }
+  check("attachFileToPdf rejects empty file data", attachmentEmptyRejected);
+
+  let attachmentNameRejected = false;
+  try {
+    await ops.attachFileToPdf(base, { name: " ", bytes: new Uint8Array([1]) });
+  } catch (err) {
+    attachmentNameRejected = /file name/i.test(err.message);
+  }
+  check("attachFileToPdf rejects a missing file name", attachmentNameRejected);
 
   // -------- errors --------
   let corruptRejected = false;

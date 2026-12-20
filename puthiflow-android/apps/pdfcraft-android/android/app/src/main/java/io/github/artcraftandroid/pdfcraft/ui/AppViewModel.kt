@@ -24,6 +24,7 @@ import io.github.artcraftandroid.pdfcraft.ui.viewer.LinkFlash
 import io.github.artcraftandroid.pdfcraft.ui.viewer.PagePoint
 import io.github.artcraftandroid.pdfcraft.ui.viewer.ReadAloud
 import io.github.artcraftandroid.pdfcraft.ui.viewer.ViewerTool
+import io.github.artcraftandroid.pdfcraft.ui.viewer.centeredPictureRect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
@@ -1906,23 +1907,36 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 val eng = engine ?: return@launch
                 val at = imageAt
                 imageAt = null
-                val args = mutableMapOf<String, Any?>("doc" to doc.id, "page" to (at?.page ?: doc.viewer.currentPage) + 1, "path" to f.absolutePath)
-                // centred on the tapped point, a third of the page wide, kept on the page
+                val pageNumber = (at?.page ?: doc.viewer.currentPage) + 1
+                val args = mutableMapOf<String, Any?>("doc" to doc.id, "page" to pageNumber, "path" to f.absolutePath)
+                // No rect: the engine places the picture at its natural size (the file's own
+                // resolution, or 72 dpi when it has none), shrunk only when it would fill more
+                // than 80% of the page. The user can then resize it smaller or larger in Edit PDF.
+                val placed = eng.tool("page_add_image", args)
+                // The engine centres on the page; move the same-sized box to the tapped point,
+                // keeping it inside the page.
                 val page = at?.let { doc.info.pages.getOrNull(it.page) }
-                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                android.graphics.BitmapFactory.decodeFile(f.absolutePath, bounds)
-                if (at != null && page != null && bounds.outWidth > 0 && bounds.outHeight > 0) {
-                    var w = page.width / 3f
-                    var h = w * bounds.outHeight / bounds.outWidth
-                    if (h > page.height / 2f) {
-                        h = page.height / 2f
-                        w = h * bounds.outWidth / bounds.outHeight
+                val natural = placed.optJSONArray("rect")
+                if (at != null && page != null && natural != null && natural.length() == 4) {
+                    val w = (natural.optDouble(2) - natural.optDouble(0)).toFloat()
+                    val h = (natural.optDouble(3) - natural.optDouble(1)).toFloat()
+                    val placedX = natural.optDouble(0).toFloat()
+                    val placedY = natural.optDouble(1).toFloat()
+                    if (w > 0f && h > 0f) {
+                        val moved = centeredPictureRect(at.x, at.y, w, h, page.width, page.height)
+                        val index = placed.optInt("index")
+                        if (index > 0 && (kotlin.math.abs(moved[0] - placedX) > 0.01f || kotlin.math.abs(moved[1] - placedY) > 0.01f)) {
+                            runCatching {
+                                eng.tool("content_update", mapOf(
+                                    "doc" to doc.id,
+                                    "page" to pageNumber,
+                                    "index" to index,
+                                    "rect" to moved.map { it.toDouble() },
+                                ))
+                            }
+                        }
                     }
-                    val x0 = (at.x - w / 2f).coerceIn(0f, (page.width - w).coerceAtLeast(0f))
-                    val y0 = (at.y - h / 2f).coerceIn(0f, (page.height - h).coerceAtLeast(0f))
-                    args["rect"] = listOf(x0, y0, x0 + w, y0 + h).map { it.toDouble() }
                 }
-                eng.tool("page_add_image", args)
                 refresh(doc)
             } catch (e: Exception) {
                 tell(e.userMessage)

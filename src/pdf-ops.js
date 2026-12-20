@@ -11,7 +11,11 @@
 //   widthRatio / heightRatio are fractions of the unrotated page size
 //   rotation  degrees counter-clockwise about the stamp's centre
 import {
+  PDFArray,
   PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
   StandardFonts,
   degrees,
   rgb,
@@ -1112,6 +1116,167 @@ export async function addFormField(bytes, pageIndex, fieldType, rect, options = 
     if (options.readOnly) {
       // Similarly for readOnly
     }
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Adds a top-level PDF bookmark (outline item) that jumps to a page.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {{title: string, pageIndex?: number}} bookmark
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function addBookmark(bytes, bookmark = {}) {
+  try {
+    const doc = await openPdf(bytes);
+    const pageIndex = bookmark.pageIndex === undefined ? 0 : bookmark.pageIndex;
+    assertPageIndex(doc, pageIndex);
+    const rawTitle =
+      bookmark.title === undefined || bookmark.title === null ? "" : bookmark.title;
+    const title = String(rawTitle)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 200);
+    if (!title) throw new Error("Bookmark title cannot be empty.");
+
+    const context = doc.context;
+    let outlinesRef = doc.catalog.get(PDFName.of("Outlines"));
+    let outlines = outlinesRef ? context.lookup(outlinesRef) : null;
+    if (!outlines) {
+      outlines = context.obj({ Type: "Outlines", Count: 0 });
+      outlinesRef = context.register(outlines);
+      doc.catalog.set(PDFName.of("Outlines"), outlinesRef);
+    }
+
+    const page = doc.getPage(pageIndex);
+    const dest = PDFArray.withContext(context);
+    dest.push(page.ref);
+    dest.push(PDFName.of("Fit"));
+
+    const item = context.obj({
+      Title: PDFHexString.fromText(title),
+      Parent: outlinesRef,
+      Dest: dest,
+    });
+    const itemRef = context.register(item);
+
+    const firstRef = outlines.get(PDFName.of("First"));
+    const lastRef = outlines.get(PDFName.of("Last"));
+    if (lastRef) {
+      const last = context.lookup(lastRef);
+      if (last && typeof last.set === "function") {
+        last.set(PDFName.of("Next"), itemRef);
+      }
+      item.set(PDFName.of("Prev"), lastRef);
+      outlines.set(PDFName.of("Last"), itemRef);
+      if (!firstRef) outlines.set(PDFName.of("First"), itemRef);
+    } else {
+      outlines.set(PDFName.of("First"), itemRef);
+      outlines.set(PDFName.of("Last"), itemRef);
+    }
+
+    const count = outlines.lookup(PDFName.of("Count"));
+    const currentCount =
+      count && typeof count.asNumber === "function" ? count.asNumber() : 0;
+    outlines.set(PDFName.of("Count"), PDFNumber.of(Math.max(1, currentCount + 1)));
+
+    return await doc.save();
+  } catch (err) {
+    throw describeError(err);
+  }
+}
+
+/**
+ * Embeds a file in the PDF's /Names /EmbeddedFiles name tree.
+ *
+ * @param {Uint8Array|ArrayBuffer} bytes - PDF bytes
+ * @param {{name: string, bytes: Uint8Array|ArrayBuffer, description?: string}} attachment
+ * @returns {Promise<Uint8Array>} New PDF bytes
+ */
+export async function attachFileToPdf(bytes, attachment = {}) {
+  try {
+    const data = attachment && attachment.bytes;
+    const fileBytes =
+      data instanceof Uint8Array
+        ? data
+        : data instanceof ArrayBuffer
+          ? new Uint8Array(data)
+          : null;
+    if (!fileBytes) throw new Error("Attachment data is missing.");
+    if (!fileBytes.byteLength) throw new Error("The attachment is empty.");
+    const rawNameValue =
+      attachment.name === undefined || attachment.name === null ? "" : attachment.name;
+    const rawName = String(rawNameValue)
+      .replace(/[\\/]/g, "-")
+      .trim()
+      .slice(0, 200);
+    if (!rawName) throw new Error("Attachment needs a file name.");
+    const rawDescription =
+      attachment.description === undefined || attachment.description === null
+        ? rawName
+        : attachment.description;
+    const description = String(rawDescription).trim().slice(0, 300) || rawName;
+
+    const doc = await openPdf(bytes);
+    const context = doc.context;
+    const stream = context.stream(fileBytes, {
+      Type: "EmbeddedFile",
+      Params: { Size: fileBytes.byteLength },
+    });
+    const streamRef = context.register(stream);
+    const filespec = context.obj({
+      Type: "Filespec",
+      F: PDFHexString.fromText(rawName),
+      UF: PDFHexString.fromText(rawName),
+      Desc: PDFHexString.fromText(description),
+      EF: { F: streamRef, UF: streamRef },
+    });
+    const filespecRef = context.register(filespec);
+
+    let namesRef = doc.catalog.get(PDFName.of("Names"));
+    let names = namesRef ? context.lookup(namesRef) : null;
+    if (!names) {
+      names = context.obj({});
+      doc.catalog.set(PDFName.of("Names"), context.register(names));
+    }
+
+    let embeddedFilesRef = names.get(PDFName.of("EmbeddedFiles"));
+    let embeddedFiles = embeddedFilesRef ? context.lookup(embeddedFilesRef) : null;
+    if (!embeddedFiles) {
+      embeddedFiles = context.obj({ Names: PDFArray.withContext(context) });
+      names.set(PDFName.of("EmbeddedFiles"), context.register(embeddedFiles));
+    }
+
+    const pairs = [];
+    const existing = embeddedFiles.get(PDFName.of("Names"));
+    const existingArray = existing ? context.lookup(existing) : null;
+    if (existingArray && typeof existingArray.size === "function") {
+      for (let index = 0; index + 1 < existingArray.size(); index += 2) {
+        const key = existingArray.get(index);
+        const value = existingArray.get(index + 1);
+        const keyText =
+          key && typeof key.decodeText === "function" ? key.decodeText() : String(key);
+        if (keyText === rawName) continue;
+        pairs.push({ text: keyText, key, value });
+      }
+    }
+    pairs.push({
+      text: rawName,
+      key: PDFHexString.fromText(rawName),
+      value: filespecRef,
+    });
+    pairs.sort((a, b) => a.text.localeCompare(b.text));
+
+    const nextNames = PDFArray.withContext(context);
+    for (const pair of pairs) {
+      nextNames.push(pair.key);
+      nextNames.push(pair.value);
+    }
+    embeddedFiles.set(PDFName.of("Names"), nextNames);
 
     return await doc.save();
   } catch (err) {

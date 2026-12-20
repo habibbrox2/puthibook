@@ -41,7 +41,7 @@ edits (merge, insert, replace, delete, rotate, crop, background, reorder).
 | `src/preload.js` | Narrow, validated renderer bridge |
 | `src/ipc-security.js` | Sender trust, navigation policy, path allowlist |
 | `src/renderer.js` | UI, pdf.js viewer, editing flows, undo/redo |
-| `src/pdf-ops.js` | Pure bytes-in/bytes-out PDF operations |
+| `src/pdf-ops.js` | Pure bytes-in/bytes-out PDF operations (including outlines, embedded-file attachments and image stamps) |
 | `src/editor-geometry.js` | Viewport/page coordinate transforms, rect math |
 | `src/stamp-overlay.js` | Image-stamp geometry (move/resize/rotate) |
 | `src/text-detect.js` | Text-zone boxes and line hit-testing |
@@ -100,7 +100,13 @@ edits (merge, insert, replace, delete, rotate, crop, background, reorder).
 - Electron 30 is outside its support window; the upgrade is a planned
   migration (PR-006 in the readiness plan).
 - pdf.js cannot rewrite existing text content: "Edit text" adds an overlay and
-  the original text remains.
+  the original text remains. Multiple overlays per page are tracked so an
+  edited line can be updated or removed again in the same session.
+- Editor content tools: Add text/Note/Edit text use pdf.js freeText annotations;
+  bookmarks and embedded file attachments are written as real PDF objects by
+  `src/pdf-ops.js`. Rich-text styling beyond pdf.js' native size/color fields is
+  applied in the editor session (CSS/inline styling) and is not persisted across
+  save/reopen.
 
 ## Open questions
 - Code-signing certificate and updater trust model (owner decision).
