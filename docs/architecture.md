@@ -8,7 +8,7 @@
 - PuthiFlow uses **one Git repository** for both Windows desktop and Android apps.
 - Desktop Electron app lives at repo root (`src/`, `assets/`, `tests/`, `scripts/`).
 - `puthiflow-android/` is the Android subproject (Rust/Gradle) inside the same repo (not a separate Git repo).
-- Desktop and Android share product/brand direction but have separate build, test, and release flows. Do not mix Android Gradle/Cargo release steps with desktop Electron release steps.
+- Desktop and Android share product/brand direction. Build/test CI remains per platform (`ci-cd.yml`, `android-build.yml`), while production releases are unified in `.github/workflows/production-release.yml`: Windows and Android release jobs run in parallel and publish to the same GitHub Release.
 
 ## Project purpose
 PuthiFlow is a secure, lightweight PDF reader and editor for Windows: view,
@@ -84,11 +84,20 @@ edits (merge, insert, replace, delete, rotate, crop, background, reorder).
 
 ## Deployment and operations
 - Manual `workflow_dispatch` release from `main` only
-  (`.github/workflows/production-release.yml`): version bump, immutable tag,
-  Windows builds, asset verification, GitHub Release, temporary branch cleanup.
-- Artifacts: NSIS installer, `latest.yml`, `.blockmap`, portable ZIP, `SHA256SUMS.txt`.
+  (`.github/workflows/production-release.yml`): version bump in `package.json`
+  and `puthiflow-android/android/gradle.properties` (version + versionCode),
+  immutable tag, parallel Windows portable/NSIS builds and signed Android APK
+  builds, asset verification, GitHub Release, temporary branch cleanup.
+- Artifacts: NSIS installer, `latest.yml`, `.blockmap`, portable ZIP, signed
+  Android APKs (`puthiflow-android-<version>.apk` and
+  `puthiflow-android-<version>-armeabi-v7a.apk`), `SHA256SUMS.txt`.
+- Android release signing requires repository secrets
+  `PDFCRAFT_KEYSTORE_BASE64`, `PDFCRAFT_KEYSTORE_PASSWORD`,
+  `PDFCRAFT_KEY_ALIAS`, `PDFCRAFT_KEY_PASSWORD`; a production release fails
+  rather than shipping a debug-signed APK when they are missing.
 - CI (`.github/workflows/ci-cd.yml`) runs lint, Jest and a Windows updater build
-  smoke test on pushes/PRs to `main`/`clean-main`.
+  smoke test on pushes/PRs to `main`/`clean-main`. Android Build
+  (`.github/workflows/android-build.yml`) builds a debug APK on Android changes.
 
 ## Security and compatibility constraints
 - Renderer: `contextIsolation`, `sandbox`, no Node integration, strict CSP, no
