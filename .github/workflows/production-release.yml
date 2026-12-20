@@ -115,6 +115,38 @@ jobs:
             printf '%s' "$next_version"
           }
 
+          android_version_code() {
+            node -e '
+              const version = process.argv[1];
+              const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(version);
+              if (!m) { console.error("::error::Invalid Android version: " + version); process.exit(1); }
+              const major = Number(m[1]), minor = Number(m[2]), patch = Number(m[3]);
+              const suffix = m[4] || "";
+              const preMatch = suffix ? /(?:^|\.)(\d+)$/.exec(suffix) : null;
+              const pre = suffix ? (preMatch ? Number(preMatch[1]) : 1) : 99;
+              if (minor >= 100 || patch >= 100 || (suffix && (pre < 1 || pre > 98))) {
+                console.error("::error::Unsupported Android version: " + version);
+                process.exit(1);
+              }
+              process.stdout.write(String(((major * 100 + minor) * 100 + patch) * 100 + pre));
+            ' "$1"
+          }
+
+          write_android_version() {
+            local version="$1"
+            local file="puthiflow-android/android/gradle.properties"
+            local code
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Missing $file; cannot align Android release version."
+              exit 1
+            fi
+            code="$(android_version_code "$version")"
+            sed -i -e "s/^pdfcraft\\.version=.*/pdfcraft.version=$version/" \
+              -e "s/^pdfcraft\\.versionCode=.*/pdfcraft.versionCode=$code/" "$file"
+            grep -qx "pdfcraft.version=$version" "$file"
+            grep -qx "pdfcraft.versionCode=$code" "$file"
+          }
+
           mapfile -t EXISTING_RELEASE_BRANCHES < <(
             git ls-remote --heads origin 'refs/heads/release/v*' |
               awk '{ sub("refs/heads/", "", $2); print $2 }'
@@ -143,6 +175,14 @@ jobs:
 
             if [[ "$SUBJECT" != "chore(release): $TAG" || "$BRANCH_VERSION" != "$VERSION" ]] || ! git merge-base --is-ancestor "$PARENT_SHA" "$MAIN_SHA"; then
               echo "::error::Existing $RELEASE_BRANCH has unexpected metadata or is not based on current main history. Refusing to overwrite it."
+              exit 1
+            fi
+
+            EXISTING_GRADLE_VERSION="$(git show "$RELEASE_SHA:puthiflow-android/android/gradle.properties" | sed -n 's/^pdfcraft\.version=//p' | head -n 1)"
+            EXISTING_GRADLE_CODE="$(git show "$RELEASE_SHA:puthiflow-android/android/gradle.properties" | sed -n 's/^pdfcraft\.versionCode=//p' | head -n 1)"
+            EXPECTED_ANDROID_CODE="$(android_version_code "$VERSION")"
+            if [[ "$EXISTING_GRADLE_VERSION" != "$VERSION" || "$EXISTING_GRADLE_CODE" != "$EXPECTED_ANDROID_CODE" ]]; then
+              echo "::error::Existing $RELEASE_BRANCH has mismatched Android version metadata (pdfcraft.version=$EXISTING_GRADLE_VERSION, pdfcraft.versionCode=$EXISTING_GRADLE_CODE)."
               exit 1
             fi
 
@@ -178,9 +218,10 @@ jobs:
                 git checkout -b "$RELEASE_BRANCH" "$MAIN_SHA"
                 npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
                 npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
+                write_android_version "$VERSION"
                 git config user.name "github-actions[bot]"
                 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                git add package.json package-lock.json
+                git add package.json package-lock.json puthiflow-android/android/gradle.properties
                 git commit -m "chore(release): $TAG"
                 RELEASE_SHA="$(git rev-parse HEAD)"
                 git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -199,9 +240,10 @@ jobs:
             git checkout -b "$RELEASE_BRANCH" "$MAIN_SHA"
             npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
             npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
+            write_android_version "$VERSION"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json
+            git add package.json package-lock.json puthiflow-android/android/gradle.properties
             git commit -m "chore(release): $TAG"
             RELEASE_SHA="$(git rev-parse HEAD)"
             git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -348,9 +390,137 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  build-android:
+    name: Build Android release APKs
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Verify checked-out release source
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [[ "$actual" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Release source mismatch: $actual"
+            exit 1
+          fi
+
+      - name: Verify Android version metadata
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          listed="$(sed -n 's/^pdfcraft\.version=//p' puthiflow-android/android/gradle.properties)"
+          if [[ "$listed" != "$EXPECTED_VERSION" ]]; then
+            echo "::error::gradle.properties says pdfcraft.version=$listed but the release version is $EXPECTED_VERSION"
+            exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # the Rust release and targets rust-toolchain.toml names
+      - name: Install Rust
+        working-directory: puthiflow-android/android
+        run: rustup toolchain install
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: puthiflow-android -> target
+          key: release-android
+
+      - name: Install cargo-ndk and Android NDK
+        working-directory: puthiflow-android/android
+        run: |
+          cargo install cargo-ndk --version 4.1.2 --locked
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" >/dev/null
+
+      - name: Require release signing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PDFCRAFT_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::PDFCRAFT_KEYSTORE_BASE64 is not configured; production releases must be signed with the release key."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
+          echo "PDFCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
+
+      # one APK per ABI: 64-bit ARM for most phones (puthiflow-android-<version>.apk),
+      # 32-bit ARM for older and low-end ones (puthiflow-android-<version>-armeabi-v7a.apk)
+      - name: Build signed release APKs
+        working-directory: puthiflow-android/android
+        env:
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+          PDFCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PDFCRAFT_KEYSTORE_PASSWORD }}
+          PDFCRAFT_KEY_ALIAS: ${{ secrets.PDFCRAFT_KEY_ALIAS }}
+          PDFCRAFT_KEY_PASSWORD: ${{ secrets.PDFCRAFT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          for abi in arm64-v8a armeabi-v7a; do
+            ./gradlew assembleRelease "-Ppdfcraft.abis=$abi" "-Ppdfcraft.version=$VERSION" --no-daemon
+            suffix=""
+            if [[ "$abi" != "arm64-v8a" ]]; then
+              suffix="-$abi"
+            fi
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/puthiflow-android-$VERSION$suffix.apk"
+          done
+
+      - name: Verify APK signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner"
+          echo >>"$GITHUB_STEP_SUMMARY"
+          for apk in dist/*.apk; do
+            certs="$("$apksigner" verify --print-certs "$apk")"
+            if grep -q "CN=Android Debug" <<<"$certs"; then
+              echo "::error::$apk is signed with the debug key"
+              exit 1
+            fi
+            {
+              echo "    $(basename "$apk")"
+              grep "certificate SHA-256" <<<"$certs" | sed 's/^/      /'
+            } >>"$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload Android release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: puthiflow-android-apks
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
+
   publish:
     name: Publish and verify GitHub Release
-    needs: [prepare-release, build-portable, build-installer]
+    needs: [prepare-release, build-portable, build-installer, build-android]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -366,6 +536,12 @@ jobs:
           name: puthiflow-installer
           path: release-assets
 
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: puthiflow-android-apks
+          path: release-assets
+
       - name: Validate release asset set and generate checksums
         working-directory: release-assets
         env:
@@ -376,9 +552,11 @@ jobs:
           test -s "PuthiFlow-Setup-$EXPECTED_VERSION.exe.blockmap"
           test -s latest.yml
           test -s PuthiFlow-Portable-Windows-x64.zip
+          test -s "puthiflow-android-$EXPECTED_VERSION.apk"
+          test -s "puthiflow-android-$EXPECTED_VERSION-armeabi-v7a.apk"
           grep -Eq "^version: ['\"]?$EXPECTED_VERSION" latest.yml
           grep -Eq "^path: ['\"]?PuthiFlow-Setup-$EXPECTED_VERSION\.exe" latest.yml
-          sha256sum PuthiFlow-Setup-*.exe PuthiFlow-Setup-*.exe.blockmap latest.yml PuthiFlow-Portable-Windows-x64.zip > SHA256SUMS.txt
+          sha256sum PuthiFlow-Setup-*.exe PuthiFlow-Setup-*.exe.blockmap latest.yml PuthiFlow-Portable-Windows-x64.zip puthiflow-android-*.apk > SHA256SUMS.txt
           test -s SHA256SUMS.txt
 
       - name: Publish or update the exact-tag GitHub Release
@@ -444,6 +622,8 @@ jobs:
               "PuthiFlow-Setup-" + process.env.EXPECTED_VERSION + ".exe.blockmap",
               "latest.yml",
               "PuthiFlow-Portable-Windows-x64.zip",
+              "puthiflow-android-" + process.env.EXPECTED_VERSION + ".apk",
+              "puthiflow-android-" + process.env.EXPECTED_VERSION + "-armeabi-v7a.apk",
               "SHA256SUMS.txt"
             ];
             for (const name of required) {
@@ -452,7 +632,7 @@ jobs:
                 throw new Error("Missing, empty, or unuploaded release asset: " + name);
               }
             }
-            core.info("Verified release tag, installer, updater metadata, blockmap, portable ZIP, and checksums.");
+            core.info("Verified release tag, Windows installer/updater assets, Android APKs, and checksums.");
 
       - name: Delete only the completed temporary release branch
         uses: actions/github-script@v7

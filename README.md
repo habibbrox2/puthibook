@@ -108,11 +108,11 @@ PuthiFlow/                      # Desktop workspace (monorepo-style layout)
 ├── scripts/                    # Desktop verification/build helper scripts
 ├── tests/                      # Desktop Jest tests
 ├── docs/                       # Desktop docs/audits/reports/roadmap
-├── .github/workflows/          # Desktop + root Android build workflows
+├── .github/workflows/          # Desktop + Android CI and unified production release
 ├── puthiflow-android/          # Android subproject (nested Git repo; Rust/Gradle)
 │   ├── android/                # Android app
 │   ├── crates/                 # Rust engine crates
-│   └── .github/workflows/      # Android-native release workflow
+│   └── .github/workflows/      # Legacy Android-only workflow (not active in this monorepo)
 ├── package.json
 └── README.md
 ```
@@ -120,7 +120,7 @@ PuthiFlow/                      # Desktop workspace (monorepo-style layout)
 ### Repository boundary
 - **Single repository policy:** Windows desktop app and Android app are parts of the same PuthiFlow project and should live in one Git repository.
 - `puthiflow-android/` is a subproject (Rust/Gradle), not a separate repo.
-- Desktop (Electron) and Android have separate build/test/release workflows, but versioning and source control are managed together.
+- Desktop (Electron) and Android have separate build/test CI workflows. Production releases are unified in `.github/workflows/production-release.yml` (manual `workflow_dispatch` from `main`), which builds Windows and Android release jobs in parallel and publishes both asset sets to the same release; versioning and source control are managed together.
 
 ## 🔒 Security
 
