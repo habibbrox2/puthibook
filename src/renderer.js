@@ -286,7 +286,7 @@ function setWorkspaceMode(mode) {
     el.btnModeToggle.setAttribute("aria-pressed", String(editing));
     el.btnModeToggle.setAttribute(
       "aria-label",
-      editing ? "Switch to View mode" : "Switch to Editor mode"
+      editing ? "View PDF (switch to View mode)" : "Edit PDF (switch to Editor mode)"
     );
   }
   if (el.btnModeToggleLabel) {

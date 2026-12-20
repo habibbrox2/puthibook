@@ -134,3 +134,34 @@ jobs:
             installer/*.blockmap
           if-no-files-found: error
           retention-days: 7
+
+  e2e-windows:
+    name: Electron E2E (Playwright + axe)
+    needs: preflight
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Electron end-to-end and accessibility tests
+        run: npm run test:e2e
+
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puthiflow-e2e-artifacts
+          path: |
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
