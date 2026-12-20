@@ -50,7 +50,7 @@ Playwright writes its report to `test-results/playwright-report` and the passing
 The first run found two real issues, both fixed:
 
 - `#btn-mode-toggle` had an `aria-label` that did not contain its visible text (`label-content-name-mismatch`, WCAG 2.5.3).
-- Six text/background combinations used brand blue `#0EA5E9` at 2.2–2.8:1 contrast. Accessible `--pf-primary-text`/`--pf-primary-solid` tokens (`#0369A1`, ≥4.6:1 on the tested surfaces) now cover text and filled primary buttons; the brand accent stays for decorative use.
+- Six text/background combinations used brand blue `#0EA5E9` at 2.2–2.8:1 contrast (the CI run then found a seventh in the sidebar, `#nav-open > .si-label` at 2.35:1). Accessible `--pf-primary-text`/`--pf-primary-solid` tokens (`#0369A1`, ≥4.6:1 on the tested surfaces) now cover text and filled primary buttons; the brand accent stays for decorative use. The test also forces the persisted sidebar open so the scan is deterministic across machines.
 
 ## CI integration
 

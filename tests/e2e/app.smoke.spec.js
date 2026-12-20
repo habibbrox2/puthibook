@@ -32,6 +32,13 @@ test("launches, is accessible, and opens the sample PDF", async () => {
     const window = await app.firstWindow();
     await expect(window).toHaveTitle(/PuthiFlow/);
 
+    // Deterministic scan: the sidebar state is persisted in localStorage, so
+    // open it explicitly to include the navigation items on every machine.
+    const sidebarOpen = await window.evaluate(() =>
+      document.getElementById("app").classList.contains("sidebar-open")
+    );
+    if (!sidebarOpen) await window.click("#btn-sidebar");
+
     // @axe-core/playwright's AxeBuilder opens a new page for its frame, which
     // Electron does not support (Target.createTarget), and the app's CSP blocks
     // injected inline scripts. Playwright's evaluate runs through the debugging
