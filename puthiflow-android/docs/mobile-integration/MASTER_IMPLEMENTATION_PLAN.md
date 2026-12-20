@@ -159,7 +159,7 @@ Every feature from the PdfCraft workspace must be preserved and integrated. See 
 - Preserve: Kotlin + Jetpack Compose frontend, Rust PDF engine, UniFFI native bridge, existing PdfCraft document and editing workflows, offline-first functionality
 
 ### Key Directories to Preserve
-- `apps/pdfcraft-android/android/` — complete Android app source
+- `android/` — complete Android app source
 - `crates/` — all Rust workspace crates
 - `assets/` — fonts, icons, models, licences
 - `uniffi.toml` — UniFFI interface definition

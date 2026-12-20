@@ -39,6 +39,8 @@ const mockPdfOps = {
   cropPages: jest.fn(async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 8])),
   setBackground: jest.fn(async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 9])),
   setMetadata: jest.fn(async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 10])),
+  addBookmark: jest.fn(async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 11])),
+  attachFileToPdf: jest.fn(async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 12])),
 };
 
 jest.mock("../src/pdf-ops", () => mockPdfOps);
@@ -283,6 +285,7 @@ beforeAll(async () => {
       files: images.map((image) => `${folder}\\${image.name}`),
     })),
     chooseDirectory: jest.fn(async () => ({ canceled: false, folder: "C:\\exports" })),
+    chooseAttachment: jest.fn(async () => ({ canceled: true })),
     getPendingFile: jest.fn(async () => null),
     getSamplePdf: jest.fn(async () => bytesForFetch()),
     getUpdateStatus: jest.fn(async () => ({
@@ -853,6 +856,7 @@ describe("page operations", () => {
     expect(document.activeElement).not.toBe($("text-size"));
     press("u");
     expect(document.activeElement).not.toBe($("text-color"));
+    click("fmt-clear-format");
   });
 
   test("Document properties is reachable from the Pages menu", async () => {
@@ -1360,6 +1364,211 @@ describe("in-app updates", () => {
   });
 });
 
+describe("image stamp insertion", () => {
+  const addedPages = [];
+
+  async function setupStampPage() {
+    await openDoc("stamp.pdf", 2);
+    enterEditorMode();
+    const pageEl = document.createElement("div");
+    pageEl.className = "page";
+    pageEl.dataset.pageNumber = "1";
+    $("viewerContainer").appendChild(pageEl);
+    addedPages.push(pageEl);
+    return pageEl;
+  }
+
+  function clickPage(pageEl) {
+    pageEl.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, clientX: 100, clientY: 100 })
+    );
+  }
+
+  beforeEach(() => {
+    mockPdfOps.addImageStamp.mockReset();
+    mockPdfOps.addImageStamp.mockImplementation(
+      async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 6])
+    );
+    mockState.api.readImageBuffer.mockClear();
+    mockState.api.openFileDialog.mockReset();
+    mockState.api.openFileDialog.mockResolvedValue({ canceled: true, filePaths: [] });
+    mockState.imageBytes = PNG_BYTES();
+  });
+
+  afterEach(async () => {
+    // Use the production Esc path so both armed and editor states clean up.
+    document.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    await flush(2);
+    while (addedPages.length) addedPages.pop().remove();
+    mockState.imageBytes = null;
+  });
+
+  test("multi-selects from the Image tool and adds every queued image", async () => {
+    const pageEl = await setupStampPage();
+    expect($("image-picker").multiple).toBe(true);
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\img\\one.png", "C:\\img\\two.jpg"],
+    });
+    mockState.api.readImageBuffer
+      .mockImplementationOnce(async () => ({ buffer: PNG_BYTES(), name: "one.png" }))
+      .mockImplementationOnce(async () => ({ buffer: JPEG_BYTES(), name: "two.jpg" }));
+
+    click("tool-image");
+    await flush(8);
+
+    expect(mockState.api.openFileDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: ["openFile", "multiSelections"] })
+    );
+    expect(mockState.api.readImageBuffer).toHaveBeenCalledTimes(2);
+    expect($("status-text").textContent).toMatch(/Image 1 of 2/i);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(true);
+
+    // Placing the first image opens the stamp editor; the queue must wait for
+    // "Place image" before arming image 2.
+    clickPage(pageEl);
+    await flush(8);
+    expect($("stamp-editor").hidden).toBe(false);
+    expect($("stamp-editor").parentElement).toBe(pageEl);
+    expect($("status-text").textContent).not.toMatch(/Image 2 of 2/i);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect(mockPdfOps.addImageStamp).not.toHaveBeenCalled();
+
+    // Confirm image 1 -> reload -> image 2 becomes armed.
+    mockState.nextDoc = makeDoc(2);
+    click("stamp-editor-confirm");
+    await flush(12);
+    expect(mockPdfOps.addImageStamp).toHaveBeenCalledTimes(1);
+    const first = mockPdfOps.addImageStamp.mock.calls[0][0];
+    expect(Array.from(first.imageBytes)).toEqual(Array.from(PNG_BYTES()));
+    expect(first.mimeType).toBe("image/png");
+    expect($("stamp-editor").hidden).toBe(true);
+    expect($("status-text").textContent).toMatch(/Image 2 of 2/i);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(true);
+
+    // Place and confirm image 2 -> batch completes.
+    clickPage(pageEl);
+    await flush(8);
+    expect($("stamp-editor").hidden).toBe(false);
+    mockState.nextDoc = makeDoc(2);
+    click("stamp-editor-confirm");
+    await flush(12);
+
+    expect(mockPdfOps.addImageStamp).toHaveBeenCalledTimes(2);
+    const second = mockPdfOps.addImageStamp.mock.calls[1][0];
+    expect(Array.from(second.imageBytes)).toEqual(Array.from(JPEG_BYTES()));
+    expect(second.mimeType).toBe("image/jpeg");
+    expect($("stamp-editor").hidden).toBe(true);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect($("status-text").textContent).not.toMatch(/Image \d of \d/i);
+    expect($("status-text").textContent).toMatch(/done/i);
+    expect($("toast").textContent).toMatch(/All 2 images added/i);
+  });
+
+  test("single image placement has no batch count or batch toast", async () => {
+    const pageEl = await setupStampPage();
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\img\\only.png"],
+    });
+
+    click("tool-image");
+    await flush(8);
+    expect($("status-text").textContent).not.toMatch(/Image \d of \d/i);
+
+    clickPage(pageEl);
+    await flush(8);
+    expect($("stamp-editor").hidden).toBe(false);
+    mockState.nextDoc = makeDoc(2);
+    click("stamp-editor-confirm");
+    await flush(12);
+
+    expect(mockPdfOps.addImageStamp).toHaveBeenCalledTimes(1);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect($("toast").textContent).not.toMatch(/All \d+ images added/i);
+  });
+
+  test("rejected stamp insert aborts the batch and disarms placement", async () => {
+    const pageEl = await setupStampPage();
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\img\\one.png", "C:\\img\\two.png"],
+    });
+    mockPdfOps.addImageStamp.mockRejectedValueOnce(new Error("disk full"));
+
+    click("tool-image");
+    await flush(8);
+    clickPage(pageEl);
+    await flush(8);
+    click("stamp-editor-confirm");
+    await flush(12);
+
+    expect($("stamp-editor").hidden).toBe(true);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect($("status-text").textContent).toMatch(/failed/i);
+    expect($("status-text").textContent).not.toMatch(/Image 2 of 2/i);
+
+    clickPage(pageEl);
+    await flush(4);
+    expect($("stamp-editor").hidden).toBe(true);
+    expect(mockPdfOps.addImageStamp).toHaveBeenCalledTimes(1);
+  });
+
+  test("cancelling the stamp editor aborts the remaining batch", async () => {
+    const pageEl = await setupStampPage();
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\img\\one.png", "C:\\img\\two.png"],
+    });
+
+    click("tool-image");
+    await flush(8);
+    clickPage(pageEl);
+    await flush(8);
+    expect($("stamp-editor").hidden).toBe(false);
+
+    click("stamp-editor-cancel");
+    await flush(4);
+
+    expect($("stamp-editor").hidden).toBe(true);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect($("status-text").textContent).toMatch(/cancelled/i);
+
+    // Nothing is armed anymore, so a page click must not reopen the editor.
+    clickPage(pageEl);
+    await flush(4);
+    expect($("stamp-editor").hidden).toBe(true);
+    expect(mockPdfOps.addImageStamp).not.toHaveBeenCalled();
+  });
+
+  test("Esc while armed cancels the whole batch", async () => {
+    const pageEl = await setupStampPage();
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\img\\one.png", "C:\\img\\two.png"],
+    });
+
+    click("tool-image");
+    await flush(8);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(true);
+
+    document.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    await flush(4);
+
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect($("status-text").textContent).toMatch(/cancelled/i);
+
+    clickPage(pageEl);
+    await flush(4);
+    expect($("stamp-editor").hidden).toBe(true);
+    expect(mockPdfOps.addImageStamp).not.toHaveBeenCalled();
+  });
+});
+
 describe("edit-text detection", () => {
   test("outlines detected text zones and closes cleanly", async () => {
     await openDoc("text.pdf", 1);
@@ -1379,7 +1588,7 @@ describe("edit-text detection", () => {
           height: 800,
           scale: 1,
           rotation: 0,
-          transform: [1, 0, 0, 1, 0, 0],
+          transform: [1, 0, 0, -1, 0, 800],
           rawDims: { pageWidth: 600, pageHeight: 800 },
         },
       },
@@ -1403,6 +1612,120 @@ describe("edit-text detection", () => {
     expect($("text-zone-boxes").children.length).toBe(0);
   });
 
+  test("edits multiple lines and updates or removes an existing overlay", async () => {
+    await openDoc("multi-edit.pdf", 1);
+    enterEditorMode();
+    await flush(2);
+
+    const pageEl = document.createElement("div");
+    pageEl.className = "page";
+    pageEl.dataset.pageNumber = "1";
+    $("viewerContainer").appendChild(pageEl);
+    mockState.viewer._pageViews = [
+      {
+        viewport: {
+          width: 600,
+          height: 800,
+          scale: 1,
+          rotation: 0,
+          transform: [1, 0, 0, -1, 0, 800],
+          rawDims: { pageWidth: 600, pageHeight: 800 },
+        },
+      },
+    ];
+    mockState.textItems = [
+      { str: "First line", width: 70, transform: [10, 0, 0, 10, 20, 760] },
+      { str: "Second line", width: 80, transform: [10, 0, 0, 10, 20, 700] },
+    ];
+
+    const editors = [];
+    const makeEditor = () => ({
+      editorDiv: { textContent: "", style: {} },
+      div: { style: {} },
+      enableEditMode: jest.fn(),
+      updateParams: jest.fn(),
+      commit: jest.fn(),
+      remove: jest.fn(),
+    });
+    const layer = {
+      div: document.createElement("div"),
+      createAndAddNewEditor: jest.fn(() => {
+        const editor = makeEditor();
+        editors.push(editor);
+        return editor;
+      }),
+    };
+    mockState.viewer._layerProperties = {
+      annotationEditorUIManager: {
+        getLayer: jest.fn(() => layer),
+        currentLayer: layer,
+      },
+    };
+
+    const chooseZone = (index) =>
+      $("text-zone-boxes").children[index].dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true })
+      );
+    const clickButton = (label) => {
+      const button = Array.from($("text-zone-toolbar").querySelectorAll("button")).find(
+        (node) => node.textContent === label
+      );
+      expect(button).toBeTruthy();
+      button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    };
+
+    click("tool-edittext");
+    await flush(8);
+    expect($("text-zone-boxes").children.length).toBe(2);
+
+    // Bold formatting is inherited by replacement overlays.
+    click("fmt-clear-format");
+    click("fmt-bold");
+    expect($("fmt-bold").getAttribute("aria-pressed")).toBe("true");
+
+    chooseZone(0);
+    clickButton("Replace");
+    $("replace-input").value = "Edited first";
+    clickButton("Place overlay");
+    await flush(12);
+    expect(layer.createAndAddNewEditor).toHaveBeenCalledTimes(1);
+    expect(editors[0].editorDiv.textContent).toBe("Edited first");
+    expect(editors[0].editorDiv.style.fontWeight).toBe("700");
+    expect($("status-text").textContent).toMatch(/1 edit\(s\) on this page/i);
+
+    // A second line gets its own overlay instead of replacing the first.
+    chooseZone(1);
+    clickButton("Replace");
+    $("replace-input").value = "Edited second";
+    clickButton("Place overlay");
+    await flush(12);
+    expect(layer.createAndAddNewEditor).toHaveBeenCalledTimes(2);
+    expect(editors[1].editorDiv.textContent).toBe("Edited second");
+
+    // Selecting the first line again offers Update, which edits in place.
+    chooseZone(0);
+    clickButton("Update");
+    expect($("replace-input").value).toBe("Edited first");
+    $("replace-input").value = "Edited first again";
+    clickButton("Update overlay");
+    await flush(12);
+    expect(layer.createAndAddNewEditor).toHaveBeenCalledTimes(2);
+    expect(editors[0].editorDiv.textContent).toBe("Edited first again");
+    expect(editors[0].commit).toHaveBeenCalled();
+    expect($("status-text").textContent).toMatch(/overlay updated/i);
+
+    // Remove deletes the overlay and forgets its edit record.
+    chooseZone(0);
+    clickButton("Remove");
+    await flush(12);
+    expect(editors[0].remove).toHaveBeenCalledTimes(1);
+    expect($("status-text").textContent).toMatch(/overlay removed/i);
+
+    click("tool-select");
+    await flush(2);
+    click("fmt-clear-format");
+  });
+
   test("replacement adds a freeText overlay above the original text", async () => {
     await openDoc("replace.pdf", 1);
     enterEditorMode();
@@ -1419,7 +1742,7 @@ describe("edit-text detection", () => {
           height: 800,
           scale: 1,
           rotation: 0,
-          transform: [1, 0, 0, 1, 0, 0],
+          transform: [1, 0, 0, -1, 0, 800],
           rawDims: { pageWidth: 600, pageHeight: 800 },
         },
       },
@@ -1470,15 +1793,140 @@ describe("edit-text detection", () => {
     await flush(10);
 
     expect(layer.createAndAddNewEditor).toHaveBeenCalledTimes(1);
-    expect(layer.createAndAddNewEditor.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ offsetX: expect.any(Number), offsetY: expect.any(Number) })
-    );
+    // Baseline of the detected line: display (20, 40) -> layer offset (20, 40).
+    expect(layer.createAndAddNewEditor.mock.calls[0][0]).toEqual({
+      offsetX: 20,
+      offsetY: 40,
+    });
     expect(editor.editorDiv.textContent).toBe("Replaced line");
     expect(editor.commit).toHaveBeenCalledTimes(1);
     expect($("status-text").textContent).toMatch(/overlay added/i);
 
     click("tool-select");
     await flush(2);
+  });
+});
+
+describe("content editing tools", () => {
+  test("text formatting exposes font, style and alignment controls", async () => {
+    await openDoc("formatting.pdf", 1);
+    enterEditorMode();
+    click("tool-text");
+    await flush(2);
+
+    expect($("group-freetext-format").hidden).toBe(false);
+    click("fmt-clear-format");
+    click("fmt-bold");
+    click("fmt-italic");
+    click("fmt-underline");
+    click("fmt-align-center");
+    expect($("fmt-bold").getAttribute("aria-pressed")).toBe("true");
+    expect($("fmt-italic").getAttribute("aria-pressed")).toBe("true");
+    expect($("fmt-underline").getAttribute("aria-pressed")).toBe("true");
+    expect($("fmt-align-center").getAttribute("aria-pressed")).toBe("true");
+    expect(document.documentElement.style.getPropertyValue("--pf-editor-font-weight")).toBe("700");
+    expect(document.documentElement.style.getPropertyValue("--pf-editor-font-style")).toBe("italic");
+    expect(document.documentElement.style.getPropertyValue("--pf-editor-text-decoration")).toMatch(/underline/);
+    expect(document.documentElement.style.getPropertyValue("--pf-editor-text-align")).toBe("center");
+
+    $("font-select").value = "Arial";
+    $("font-select").dispatchEvent(new window.Event("change", { bubbles: true }));
+    $("text-size").value = "22";
+    $("text-size").dispatchEvent(new window.Event("input", { bubbles: true }));
+    $("text-color").value = "#ff0000";
+    $("text-color").dispatchEvent(new window.Event("input", { bubbles: true }));
+    expect(document.documentElement.style.getPropertyValue("--pf-editor-font")).toMatch(/Arial/);
+    expect($("text-size-value").textContent).toBe("22");
+
+    // Formatting stays reachable when switching tools.
+    click("tool-select");
+    await flush(2);
+    expect($("group-font").hidden).toBe(false);
+    expect($("group-freetext-format").hidden).toBe(false);
+    click("fmt-clear-format");
+    expect($("fmt-bold").getAttribute("aria-pressed")).toBe("false");
+    $("font-select").value = "Nirmala UI";
+    $("font-select").dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+
+  test("bookmark tool adds a PDF bookmark through the form", async () => {
+    mockPdfOps.addBookmark.mockClear();
+    await openDoc("bookmarks.pdf", 2);
+    enterEditorMode();
+    mockState.nextDoc = makeDoc(2);
+
+    click("tool-bookmark");
+    await flush(4);
+    expect(document.getElementById("bookmark-modal")).toBeTruthy();
+    document.getElementById("bookmark-modal-title").value = "Chapter One";
+    document.getElementById("bookmark-modal-page").value = "2";
+    click("bookmark-modal-apply");
+    await flush(12);
+
+    expect(mockPdfOps.addBookmark).toHaveBeenCalledTimes(1);
+    expect(mockPdfOps.addBookmark.mock.calls[0][1]).toEqual({
+      title: "Chapter One",
+      pageIndex: 1,
+    });
+    expect($("toast").textContent).toMatch(/Bookmark added to page 2/i);
+  });
+
+  test("bookmark tool rejects an invalid page without calling the PDF op", async () => {
+    mockPdfOps.addBookmark.mockClear();
+    await openDoc("bookmarks-invalid.pdf", 2);
+    enterEditorMode();
+
+    click("tool-bookmark");
+    await flush(4);
+    document.getElementById("bookmark-modal-title").value = "Bad page";
+    document.getElementById("bookmark-modal-page").value = "9";
+    click("bookmark-modal-apply");
+    await flush(6);
+
+    expect(mockPdfOps.addBookmark).not.toHaveBeenCalled();
+    expect($("toast").textContent).toMatch(/page between 1 and 2/i);
+  });
+
+  test("attach file tool embeds the chosen file into the PDF", async () => {
+    mockPdfOps.attachFileToPdf.mockClear();
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    mockState.api.chooseAttachment.mockResolvedValueOnce({
+      canceled: false,
+      name: "notes.txt",
+      bytes,
+    });
+    await openDoc("attach.pdf", 1);
+    enterEditorMode();
+    mockState.nextDoc = makeDoc(1);
+
+    click("tool-attach");
+    await flush(12);
+
+    expect(mockPdfOps.attachFileToPdf).toHaveBeenCalledTimes(1);
+    expect(mockPdfOps.attachFileToPdf.mock.calls[0][1]).toEqual({
+      name: "notes.txt",
+      bytes,
+    });
+    expect($("toast").textContent).toMatch(/Attached notes\.txt/i);
+  });
+
+  test("cancelling the attachment picker leaves the PDF untouched", async () => {
+    mockPdfOps.attachFileToPdf.mockClear();
+    mockState.api.chooseAttachment.mockResolvedValueOnce({ canceled: true });
+    await openDoc("attach-cancel.pdf", 1);
+    enterEditorMode();
+    click("tool-attach");
+    await flush(8);
+    expect(mockPdfOps.attachFileToPdf).not.toHaveBeenCalled();
+  });
+
+  test("export file button saves a copy through the save dialog", async () => {
+    mockState.api.savePdf.mockClear();
+    await openDoc("export.pdf", 1);
+    enterEditorMode();
+    click("tool-export");
+    await flush(8);
+    expect(mockState.api.savePdf).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -15,7 +15,10 @@ const {
 } = require("../src/text-detect.js");
 
 const SCALE = 2;
-const transform = [SCALE, 0, 0, SCALE, 0, 0];
+// pdf.js viewport transform for an unrotated page: display y is flipped
+// (PDF y-up to display y-down), so displayY = PAGE_HEIGHT * SCALE - y * SCALE.
+const PAGE_HEIGHT = 200;
+const transform = [SCALE, 0, 0, -SCALE, 0, PAGE_HEIGHT * SCALE];
 
 const item = (str, x, y, width, fontSize = 10) => ({
   str,
@@ -37,11 +40,18 @@ describe("textBoxForItem", () => {
     expect(box).toEqual({
       text: "Hello",
       left: 20,
-      top: 180, // baseline 200 - font height 20
+      top: 180, // baseline display y 200 minus font height 20
       width: 60,
       height: 20,
       angle: 0,
     });
+  });
+
+  test("draws the box above the baseline for a real y-down viewport", () => {
+    const box = textBoxForItem(item("Hello", 10, 100, 30), transform, SCALE);
+    // Glyphs sit between the box top and the baseline, not below the baseline.
+    expect(box.top + box.height).toBe(200);
+    expect(box.top).toBe(180);
   });
 
   test("skips whitespace-only and empty items", () => {
@@ -59,12 +69,61 @@ describe("textBoxForItem", () => {
   });
 
   test("reports the text angle for a rotated viewport", () => {
-    // 90° clockwise viewport: PDF x becomes display y.
-    const rotated = [0, SCALE, -SCALE, 0, 0, 0];
+    // pdf.js 90° clockwise viewport: PDF x becomes display y, and the glyph
+    // up-axis points right on screen.
+    const rotated = [0, SCALE, SCALE, 0, 0, 0];
     const box = textBoxForItem(item("Sideways", 10, 100, 40), rotated, SCALE);
     expect(box.angle).toBe(90);
-    expect(box.width).toBeGreaterThan(0);
-    expect(box.height).toBeGreaterThan(0);
+    expect(box.left).toBe(200);
+    expect(box.top).toBe(20);
+    expect(box.width).toBe(20); // font height now spans horizontally
+    expect(box.height).toBe(80); // the text run now spans vertically
+  });
+
+  test("keeps the glyph axis correct at 180° and 270° viewport rotations", () => {
+    // Page 300×200pt at scale 2; pdf.js viewport transforms for 180°/270°.
+    const turned180 = textBoxForItem(
+      item("Turned", 10, 100, 40),
+      [-SCALE, 0, 0, SCALE, 300 * SCALE, 0],
+      SCALE
+    );
+    expect(turned180).toMatchObject({
+      left: 500,
+      top: 200,
+      width: 80,
+      height: 20,
+      angle: 180,
+    });
+
+    const turned270 = textBoxForItem(
+      item("Turned", 10, 100, 40),
+      [0, -SCALE, -SCALE, 0, 200 * SCALE, 300 * SCALE],
+      SCALE
+    );
+    expect(turned270).toMatchObject({
+      left: 180,
+      top: 500,
+      width: 20,
+      height: 80,
+      angle: 270,
+    });
+  });
+
+  test("follows a rotated text matrix (vertical run) under an unrotated viewport", () => {
+    // Text matrix rotates the run 90° counter-clockwise in PDF space.
+    const verticalRun = {
+      str: "Vertical",
+      width: 40,
+      transform: [0, 10, -10, 0, 100, 100],
+    };
+    const box = textBoxForItem(verticalRun, transform, SCALE);
+    expect(box).toMatchObject({
+      left: 180,
+      top: 120,
+      width: 20,
+      height: 80,
+      angle: 270,
+    });
   });
 });
 
@@ -112,7 +171,7 @@ describe("findTextLineAt", () => {
   });
 
   test("picks the line the click actually landed on", () => {
-    const line = findTextLineAt(boxes, { x: 30, y: 150 });
+    const line = findTextLineAt(boxes, { x: 30, y: 230 });
     expect(line.text).toBe("Jumps high");
   });
 

@@ -19,7 +19,7 @@ Builds:
   - versionName: 0.0.2-beta
     versionCode: 2012
     commit: TAG_COMMIT_SHA
-    subdir: apps/pdfcraft-android/android/app
+    subdir: android/app
     sudo:
       - apt-get update
       - apt-get install -y gcc libc-dev rustup
@@ -42,6 +42,6 @@ UpdateCheckMode: Tags
 VercodeOperation:
   - '%c * 10 + 2'
 UpdateCheckData: 
-  apps/pdfcraft-android/android/gradle.properties|pdfcraft\.versionCode=(\d+)|.|pdfcraft\.version=(.+)
+  android/gradle.properties|pdfcraft\.versionCode=(\d+)|.|pdfcraft\.version=(.+)
 CurrentVersion: 0.0.2-beta
 CurrentVersionCode: 2012

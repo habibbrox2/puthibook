@@ -42,7 +42,7 @@ jobs:
       - id: v
         name: Resolve version
         run: |
-          listed="$(sed -n 's/^pdfcraft\.version=//p' apps/puthiflow-android/android/gradle.properties)"
+          listed="$(sed -n 's/^pdfcraft\.version=//p' puthiflow-android/android/gradle.properties)"
           if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="$listed"; fi
           if ! printf '%s' "$v" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
             echo "::error::'$v' is not a version like 1.2.3 or 1.2.3-beta"
@@ -67,6 +67,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
+          workspaces: puthiflow-android -> target
           key: release-android
 
       - name: Install cargo-ndk and the Android NDK
@@ -93,7 +94,7 @@ jobs:
       # phones (puthiflow-android-<version>.apk), 32-bit ARM for older and low-end ones
       # (puthiflow-android-<version>-armeabi-v7a.apk)
       - name: Build
-        working-directory: apps/puthiflow-android/android
+        working-directory: puthiflow-android/android
         env:
           VERSION: ${{ steps.v.outputs.version }}
           PDFCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PDFCRAFT_KEYSTORE_PASSWORD }}

@@ -132,10 +132,10 @@
 ### Source-Code Changes:
 | File | Changes |
 |---|---|
-| `apps/pdfcraft-android/android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/AppViewModel.kt` | +7 form authoring functions, +`recognizeTextWithLanguage()` |
-| `apps/pdfcraft-android/android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/viewer/Tools.kt` | +Squiggly markup option in Markup SubToolbar |
-| `apps/pdfcraft-android/android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/viewer/CommentPanel.kt` | +Comment status/mark/lock UI in DropdownMenu |
-| `apps/pdfcraft-android/android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/viewer/ViewerSheets.kt` | +Image edit options (Rotate, Delete) in MoreSheet |
+| `android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/AppViewModel.kt` | +7 form authoring functions, +`recognizeTextWithLanguage()` |
+| `android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/viewer/Tools.kt` | +Squiggly markup option in Markup SubToolbar |
+| `android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/viewer/CommentPanel.kt` | +Comment status/mark/lock UI in DropdownMenu |
+| `android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/viewer/ViewerSheets.kt` | +Image edit options (Rotate, Delete) in MoreSheet |
 
 ### Documentation Files (7 in `docs/mobile-integration/`):
 | File | Purpose |
