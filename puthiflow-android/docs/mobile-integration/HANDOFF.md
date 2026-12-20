@@ -70,7 +70,7 @@ pdfcraft-android/
 | Application Name | PdfCraft | PuthiFlow | `strings.xml: app_name` |
 | Theme Style | `Theme.PdfCraft` | `Theme.PuthiFlow` | `themes.xml: style name` |
 | Accent Color | Blue #147AF3 | PuthiFlow primary (color palette updated in Theme.kt conceptual) | `themes.xml` comments |
-| Launcher Icon | PdfCraft mark | PuthiFlow mark (asset regeneration needed) | Conceptual; PNG/ICO generation |
+| Launcher Icon | PdfCraft mark | PuthiFlow mark (`assets/app-icon/puthiflow/puthiflow-mark-512.png`) | `build.gradle.kts`, `res/mipmap-anydpi/ic_launcher.xml`, `res/values/themes.xml` |
 | About Screen | "About PdfCraft" | "About PuthiFlow" | `strings.xml: home_about_app` |
 | Legal Notice | "PdfCraft for Android..." | "PuthiFlow for Android is built on PdfCraft's Rust engine..." | `strings.xml: home_legal_notice` (engine attribution preserved) |
 | Toolbar Labels | PdfCraft references | PuthiFlow references | All `stringResource()` calls in Compose UI |
@@ -131,7 +131,7 @@ Complete branding overhaul applied consistently across all user-facing resources
 ### Visual Identity
 - Theme style: `Theme.PuthiFlow` (changed from `Theme.PdfCraft`)
 - Color palette: Updated comments and references in `themes.xml` and `Theme.kt`
-- Launcher icon: PuthiFlow mark (SVG → multi-resolution PNG/ICO generation needed)
+- Launcher icon: PuthiFlow mark (`assets/app-icon/puthiflow/puthiflow-mark-512.png`, rendered from the root `assets/brand/puthiflow-mark.svg`)
 - Splash screen: PuthiFlow branded (template exists, specific image needed)
 
 ### String Resources
