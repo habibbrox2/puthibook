@@ -116,7 +116,7 @@
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 1 | Application name | Pl | Needs change from "PdfCraft" to "PuthiFlow" |
-| 2 | Launcher icon | Pl | Needs PuthiFlow mark replacement |
+| 2 | Launcher icon | Im | PuthiFlow mark via adaptive icon and `drawable-nodpi/ic_launcher_tile.png` |
 | 3 | Splash screen | Ni | Not yet examined |
 | 4 | Bottom navigation | Im | Home/Files/Tools/Search tabs present |
 | 5 | Toolbar customization | Im | Toolbar present with editing/reading tools |

@@ -108,7 +108,7 @@ Every feature from the PdfCraft workspace must be preserved and integrated. See 
 
 ### Branding Assets Checklist
 - [ ] Application name in res/values/strings.xml
-- [ ] Launcher icon (ic_launcher_tile, adaptive icon)
+- [x] Launcher icon (ic_launcher_tile, adaptive icon; PuthiFlow mark)
 - [ ] App icon for notifications
 - [ ] Splash screen image
 - [ ] Toolbar/Action bar colors
@@ -200,7 +200,7 @@ Every feature from the PdfCraft workspace must be preserved and integrated. See 
 ## Branding Migration Plan
 
 ### Phase 1: Resource Updates
-1. Replace `app-icon/hicolor/512x512/apps/ai.storyteller.pdfcraft.png` with PuthiFlow mark
+1. Use the PuthiFlow mark (`assets/app-icon/puthiflow/puthiflow-mark-512.png`, rendered from the canonical `assets/brand/puthiflow-mark.svg`) for the launcher icon
 2. Update `fonts/` directory with PuthiFlow font (Inter + Bengali supplement)
 3. Update `res/values/strings.xml` with PuthiFlow strings
 4. Update `AndroidManifest.xml` applicationId and metadata
