@@ -110,7 +110,7 @@ PuthiFlow/                      # Desktop workspace (monorepo-style layout)
 ├── docs/                       # Desktop docs/audits/reports/roadmap
 ├── .github/workflows/          # Desktop + root Android build workflows
 ├── puthiflow-android/          # Android subproject (nested Git repo; Rust/Gradle)
-│   ├── apps/pdfcraft-android/  # Android app
+│   ├── android/                # Android app
 │   ├── crates/                 # Rust engine crates
 │   └── .github/workflows/      # Android-native release workflow
 ├── package.json

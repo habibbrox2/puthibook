@@ -31,7 +31,7 @@ a local checkout don't matter.
 ## A release
 
 1. Set `pdfcraft.version` and `pdfcraft.versionCode` in
-   `apps/pdfcraft-android/android/gradle.properties` (the build checks they agree: the code is
+   `android/gradle.properties` (the build checks they agree: the code is
    `((major·100 + minor)·100 + patch)·100 + (pre-release number, or 99)`, e.g. 0.0.2-beta → 201).
 2. Add `fastlane/metadata/android/en-US/changelogs/<code>2.txt` (at most 500 characters).
 3. Commit, tag `v<version>` and push the tag; the workflow refuses a tag that isn't the version in

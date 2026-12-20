@@ -277,7 +277,7 @@ See `FEATURE_PARITY_MATRIX.md` for complete feature tracking. Key verified featu
 
 **Expected APK Location** (once build environment configured):
 ```
-apps/pdfcraft-android/android/build/outputs/apk/debug/
+android/build/outputs/apk/debug/
   └── app-arm664-v8a-debug.apk  (ARM64 primary)
   └── app-x86_64-debug.apk       (x86_64 emulator fallback)
 ```
@@ -316,12 +316,12 @@ apps/pdfcraft-android/android/build/outputs/apk/debug/
 - **Branch**: `feature/puthiflow-mobile-implementation` (current work branch)
 - **Remote**: `origin` not configured (local project only)
 - **Key Modified Files**:
-  - `apps/pdfcraft-android/android/app/build.gradle.kts` — namespace + applicationId changed
-  - `apps/pdfcraft-android/android/app/src/main/AndroidManifest.xml` — theme style updated
-  - `apps/pdfcraft-android/android/app/src/main/res/values/strings.xml` — 25+ strings changed
-  - `apps/pdfcraft-android/android/app/src/main/res/values/themes.xml` — style name updated
-  - `apps/pdfcraft-android/android/app/src/main/res/values/strings.xml` (locales) — 4 locale files updated
-  - `apps/pdfcraft-android/android/app/src/main/res/xml/file_paths.xml` — comment updated
+  - `android/app/build.gradle.kts` — namespace + applicationId changed
+  - `android/app/src/main/AndroidManifest.xml` — theme style updated
+  - `android/app/src/main/res/values/strings.xml` — 25+ strings changed
+  - `android/app/src/main/res/values/themes.xml` — style name updated
+  - `android/app/src/main/res/values/strings.xml` (locales) — 4 locale files updated
+  - `android/app/src/main/res/xml/file_paths.xml` — comment updated
   - `assets/fonts/` — Bengali font to be added (NotoSansBengali or similar)
   - `docs/mobile-integration/` — 6 documentation files created
 
@@ -343,9 +343,9 @@ git clone https://github.com/bearcraft-studios/pdfcraft-android.pdfcraft  pdfcra
 cd pdfcraft-android
 
 # Verify branding changes are in place
-grep -n "PuthiFlow" apps/pdfcraft-android/android/app/src/main/res/values/strings.xml | head -10
-grep -n "Theme.PuthiFlow" apps/pdfcraft-android/android/app/src/main/res/values/themes.xml
-grep -n 'io.github.puthiflow.pdfcraft' apps/pdfcraft-android/android/app/build.gradle.kts
+grep -n "PuthiFlow" android/app/src/main/res/values/strings.xml | head -10
+grep -n "Theme.PuthiFlow" android/app/src/main/res/values/themes.xml
+grep -n 'io.github.puthiflow.pdfcraft' android/app/build.gradle.kts
 
 # Initialize Gradle (first time)
 ./gradlew --stop 2>/dev/null || true

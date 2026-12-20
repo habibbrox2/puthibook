@@ -117,7 +117,7 @@ Append concise entries for substantial work. Keep this file factual and do not i
 
 ### 2026-12-20 - Android Add image keeps original/natural size
 - Summary: Android's Add image no longer forces a third-of-page-width rectangle. It asks the engine to place the picture with no `rect` (natural size from embedded DPI, 72 dpi fallback, shrunk only when larger than 80% of the page), then moves the same-size box to the tapped point clamped inside the page. The picture remains resizable/movable in Edit PDF.
-- Changed areas: `puthiflow-android/apps/pdfcraft-android/android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/AppViewModel.kt` (`addImage`), new `.../ui/viewer/ImagePlacement.kt`, new `.../src/test/.../ui/ImagePlacementTest.kt`.
+- Changed areas: `puthiflow-android/android/app/src/main/java/io/github/artcraftandroid/pdfcraft/ui/AppViewModel.kt` (`addImage`), new `.../ui/viewer/ImagePlacement.kt`, new `.../src/test/.../ui/ImagePlacementTest.kt`.
 - Decisions: let the Rust engine own natural-size/DPI computation; Android only recentres the returned box with `content_update` (if that second call fails, the image stays centred at natural size).
 - Validation: pure helper compiled with cached Kotlin 2.1.21 compiler + JUnit 4.13.2, `ImagePlacementTest` 4/4 PASS; `git diff --check -- puthiflow-android` PASS. Full Android Gradle build/test BLOCKED locally: Android NDK 29.0.14206865 is not installed and no Rust Android build cache exists (`cargoBuild*`/`uniffiBindgen*` required).
 - Follow-up: add `ImagePlacement`/`AppViewModel` tests to Android CI when an Android test runner is available; consider integrating point placement into one tool call to avoid two undo steps.
