@@ -14,7 +14,10 @@
     "dist": "electron-builder --win --x64 --publish never",
     "lint": "eslint .",
     "test": "jest",
-    "verify:ocr": "node scripts/ocr-text-layer-check.mjs"
+    "verify:ocr": "node scripts/ocr-text-layer-check.mjs",
+    "test:e2e": "playwright test",
+    "tools:osv": "powershell -ExecutionPolicy Bypass -File scripts/install-osv-scanner.ps1",
+    "security:deps": "tools\\bin\\osv-scanner.exe scan source -L package-lock.json"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -28,6 +31,8 @@
   "devDependencies": {
     "@babel/preset-env": "^7.29.17",
     "@babel/preset-react": "^7.29.17",
+    "@playwright/test": "^1.66.1",
+    "axe-core": "^4.14.1",
     "electron": "^30.5.1",
     "electron-builder": "^24.13.3",
     "electron-forge": "5.2.4",

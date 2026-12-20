@@ -49,6 +49,10 @@
         /* Legacy aliases for backward compatibility during transition */
         --pf-neutral-bg: var(--brand-slate-50);
         --pf-primary-accent: var(--brand-blue-500);
+        /* Accessible variants: brand blue 500 fails WCAG AA as text on light
+           surfaces and as a white-text button background (2.6:1 / 2.8:1). */
+        --pf-primary-text: #0369A1;
+        --pf-primary-solid: #0369A1;
         --pf-text-primary: var(--brand-slate-700);
         --pf-text-secondary: var(--brand-slate-500);
         --pf-success: var(--success);
@@ -103,6 +107,7 @@
         :root {
           --pf-neutral-bg: var(--brand-indigo-900);
           --pf-primary-accent: var(--brand-blue-500);
+          --pf-primary-text: var(--brand-blue-500);
           --pf-text-primary: var(--brand-white);
           --pf-text-secondary: var(--brand-slate-300);
           --pf-success: var(--success-dark);
@@ -184,7 +189,7 @@
       .brand .name {
         font-size: 17px;
         font-weight: 700;
-        color: var(--pf-primary-accent);
+        color: var(--pf-primary-text);
         letter-spacing: 0.01em;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -219,13 +224,13 @@
         transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.06s ease;
       }
       .btn-primary {
-        background: var(--pf-primary-accent);
+        background: var(--pf-primary-solid);
         color: #fff;
         padding: 9px 15px;
         box-shadow: var(--pf-shadow-ambient);
       }
       .btn-primary:hover {
-        background: var(--brand-blue-600);
+        background: #075985;
         transition: background 0.16s var(--pf-ease);
       }
       .btn-primary:active {
@@ -234,7 +239,7 @@
       }
       .btn-ghost {
         background: rgba(90, 73, 88, 0.12);
-        color: var(--pf-primary-accent);
+        color: var(--pf-primary-text);
         padding: 9px 13px;
         box-shadow: inset 0 0 0 1px rgba(90, 73, 88, 0.18);
       }
@@ -1039,7 +1044,7 @@
         gap: 6px;
         border: 1px solid rgba(90,73,88,0.25);
         background: rgba(90,73,88,0.08);
-        color: var(--pf-primary-accent);
+        color: var(--pf-primary-text);
         border-radius: 999px;
         padding: 6px 12px;
         font: inherit;
@@ -1062,7 +1067,7 @@
       .mode-toggle.editor-on {
         background: rgba(90,73,88,0.18);
         border-color: rgba(90,73,88,0.5);
-        color: var(--pf-primary-accent);
+        color: var(--pf-primary-text);
         transition: background 0.16s var(--pf-ease), border-color 0.16s var(--pf-ease);
       }
       .mode-toggle.editor-on .mode-dot {
@@ -2334,7 +2339,7 @@
             id="btn-mode-toggle"
             type="button"
             aria-pressed="false"
-            aria-label="Switch to Editor mode"
+            aria-label="Edit PDF (switch to Editor mode)"
             title="Switch between View and Editor mode (Ctrl+E)"
           >
             <span class="mode-dot" aria-hidden="true"></span>
