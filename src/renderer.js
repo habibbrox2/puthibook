@@ -11,10 +11,12 @@ import {
   PDFLinkService,
 } from "./vendor/pdfjs/web/pdf_viewer.mjs";
 import {
+  addBookmark,
   addImageStamp,
   addLinkAnnotation,
   addShapeAnnotation,
   applyRedaction,
+  attachFileToPdf,
   cropPages,
   deletePage,
   flattenForm,
@@ -83,6 +85,8 @@ const state = {
   pendingStampBytes: null,
   pendingStampType: null,
   pendingStampKind: "image",
+  pendingStampQueue: null,
+  pendingStampQueueIndex: 0,
   formFields: [],
   formScanned: false,
   editorMode: "select",
@@ -598,6 +602,66 @@ async function showCropEditor() {
   });
 }
 
+/** Opens the bookmark form for the current PDF page. */
+function openBookmarkModal() {
+  if (!state.pdfDoc) {
+    toast("Open a PDF first.");
+    return;
+  }
+  const current = pdfViewer ? Number(pdfViewer.currentPageNumber) || 1 : 1;
+  const total = pdfViewer ? Number(pdfViewer.pagesCount) || 1 : 1;
+  openInputModal({
+    id: "bookmark-modal",
+    title: "Add bookmark",
+    applyLabel: "Add bookmark",
+    fields: [
+      { name: "title", label: "Bookmark title", type: "text", value: `Page ${current}` },
+      { name: "page", label: `Page number (1-${total})`, type: "number", value: current },
+    ],
+    onApply: (values) => {
+      const title = String(values.title || "").trim();
+      const page = Number.parseInt(String(values.page), 10);
+      if (!title) {
+        toast("Type a bookmark title.");
+        return;
+      }
+      if (!Number.isInteger(page) || page < 1 || page > total) {
+        toast(`Choose a page between 1 and ${total}.`);
+        return;
+      }
+      void applyStructuralOp(
+        "Adding bookmark...",
+        (base) => addBookmark(base, { title, pageIndex: page - 1 }),
+        { page, doneMessage: `Bookmark added to page ${page}` }
+      );
+    },
+  });
+}
+
+/** Picks a file and embeds it into the open PDF as an attachment. */
+async function chooseAndAttachFile() {
+  const api = window.puthiflowApi;
+  if (!api || typeof api.chooseAttachment !== "function") {
+    toast("File attachments are not available in this build.");
+    return;
+  }
+  let picked;
+  try {
+    picked = await api.chooseAttachment();
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    setStatus(`Could not read the attachment: ${message}`);
+    toast(`Could not read the attachment: ${message}`);
+    return;
+  }
+  if (!picked || picked.canceled || !picked.name || !picked.bytes) return;
+  await applyStructuralOp(
+    "Attaching file...",
+    (base) => attachFileToPdf(base, { name: picked.name, bytes: picked.bytes }),
+    { doneMessage: `Attached ${picked.name}` }
+  );
+}
+
 function selectedChoice() {
   const checked = el.choiceOptions
     ? el.choiceOptions.querySelector("input[name=\"choice-option\"]:checked")
@@ -672,6 +736,9 @@ function updateUi() {
     el.toolFreetext,
     el.toolSign,
     el.toolImage,
+    el.toolBookmark,
+    el.toolAttach,
+    el.toolExport,
     el.fontSelect,
     el.textSize,
     el.textColor,
@@ -765,6 +832,8 @@ function setActiveTool(tool) {
     ["freetext", el.toolFreetext],
     ["signature", el.toolSign],
     ["image", el.toolImage],
+    ["bookmark", el.toolBookmark],
+    ["attach", el.toolAttach],
   ];
   for (const [name, node] of tools) {
     if (node) node.classList.toggle("active", name === tool);
@@ -783,6 +852,8 @@ function setActiveTool(tool) {
     freetext: "Sticky note",
     signature: "Signature",
     image: "Place image",
+    bookmark: "Bookmark",
+    attach: "Attach file",
   };
   if (el.editorActiveTool) el.editorActiveTool.textContent = labels[tool] || tool;
 }
@@ -870,6 +941,21 @@ function applyEditorMode(tool, { remember = false } = {}) {
       startRedactTool();
       setStatus("Redact mode: click and drag to select area to permanently remove");
       break;
+    case "image":
+      setEditorMode(T.NONE);
+      hideFreetextFormatToolbar();
+      startImageStamp();
+      break;
+    case "bookmark":
+      setEditorMode(T.NONE);
+      openBookmarkModal();
+      setStatus("Bookmark mode: add a bookmark to a page");
+      break;
+    case "attach":
+      setEditorMode(T.NONE);
+      void chooseAndAttachFile();
+      setStatus("Attach file: choose a file to embed in this PDF");
+      break;
     case "signature":
       // Placement is handled by the app's stamp overlay, not pdf.js' editor.
       setEditorMode(T.NONE);
@@ -905,6 +991,7 @@ async function getWorkingBytes() {
 async function destroyCurrentDocument() {
   cancelStampEditor({ silent: true });
   stopTextDetection({ silent: true });
+  textDetectState.edits.clear();
   const doc = state.pdfDoc;
   const task = state.loadingTask;
   state.pdfDoc = null;
@@ -914,9 +1001,7 @@ async function destroyCurrentDocument() {
   state.filePath = null;
   state.isSearching = false;
   state.lastQuery = "";
-  state.pendingStampBytes = null;
-  state.pendingStampType = null;
-  state.pendingStampKind = "image";
+  clearPendingStampPlacement();
   state.formFields = [];
   state.formScanned = false;
   markDirty(false);
@@ -954,7 +1039,6 @@ async function destroyCurrentDocument() {
  * one parses successfully, so a failed open never destroys what the user sees.
  */
 async function loadPdfFromArrayBuffer(arrayBuffer, name, filePath = null, options = {}) {
-  cancelStampEditor({ silent: true });
   stopTextDetection({ silent: true });
   const bytes = toBytes(arrayBuffer);
   if (!bytes || !bytes.byteLength) {
@@ -986,6 +1070,7 @@ async function loadPdfFromArrayBuffer(arrayBuffer, name, filePath = null, option
     return false;
   }
 
+  cancelStampEditor({ silent: true });
   await destroyCurrentDocument();
   state.pdfDoc = pdfDoc;
   state.loadingTask = loadingTask;
@@ -1755,6 +1840,16 @@ function initSignaturePad() {
   window.addEventListener("touchend", end);
 }
 
+/** Clears any armed click-to-place image and the remaining batch queue. */
+function clearPendingStampPlacement() {
+  state.pendingStampBytes = null;
+  state.pendingStampType = null;
+  state.pendingStampKind = "image";
+  state.pendingStampQueue = null;
+  state.pendingStampQueueIndex = 0;
+  if (el.viewerContainer) el.viewerContainer.classList.remove("stamp-mode");
+}
+
 /**
  * Arms click-to-place for an image or a drawn signature. The bytes travel
  * through the same on-page stamp editor, so signatures get move/resize/rotate
@@ -1786,6 +1881,7 @@ async function insertSignature() {
     closeSignatureModal();
     closeAllMenus();
     cancelStampEditor({ silent: true });
+    clearPendingStampPlacement();
     stopTextDetection({ silent: true });
     beginImagePlacement(bytes, "image/png", "signature");
   } catch (err) {
@@ -1809,29 +1905,8 @@ function fontFamilyFor(font) {
 
 function applySelectedFont(quiet) {
   const font = (el.fontSelect && el.fontSelect.value) || "Nirmala UI";
-  const family = fontFamilyFor(font);
-  document.documentElement.style.setProperty("--pf-editor-font", family);
-
-  try {
-    eventBus.dispatch("switchannotationeditorparams", { type: 1, value: family });
-  } catch (_) {
-    /* older pdf.js builds ignore editor params */
-  }
-
-  let style = document.getElementById("pf-font-style");
-  if (!style) {
-    style = document.createElement("style");
-    style.id = "pf-font-style";
-    document.head.appendChild(style);
-  }
-  style.textContent = `
-    .annotationEditorLayer .freeTextEditor,
-    .annotationEditorLayer .freeTextEditor .internal,
-    .annotationEditorLayer .freeTextEditor .internal[contenteditable="true"] {
-      font-family: var(--pf-editor-font, ${family}) !important;
-    }
-  `;
-
+  freetextFormatState.font = font;
+  applyTextFormatCss();
   if (!quiet) setStatus(`Font: ${font} (Unicode + Bijoy supported)`);
 }
 
@@ -2464,29 +2539,35 @@ async function convertImagesToPdf() {
   await openImagesAsPdf(result.filePaths);
 }
 
-function pickImageFile() {
+function pickImageFiles() {
   return new Promise((resolve) => {
     const input = el.imagePicker;
     if (!input) {
-      resolve(null);
+      resolve([]);
       return;
     }
     input.value = "";
-    const done = (file) => {
+    let settled = false;
+    const done = (files) => {
+      if (settled) return;
+      settled = true;
       input.removeEventListener("change", onChange);
-      resolve(file || null);
+      input.removeEventListener("cancel", onCancel);
+      resolve(files || []);
     };
-    const onChange = () => done(input.files && input.files[0]);
+    const onChange = () => done(Array.from(input.files || []));
+    const onCancel = () => done([]);
     input.addEventListener("change", onChange);
+    input.addEventListener("cancel", onCancel);
     input.click();
   });
 }
 
 /**
- * Asks for a stamp image. Any supported image format works: PNG/JPEG embed
- * directly, WebP/GIF/BMP/AVIF are converted to PNG first.
+ * Asks for one or more stamp images. Any supported image format works:
+ * PNG/JPEG embed directly, WebP/GIF/BMP/AVIF are converted to PNG first.
  */
-async function startImageStamp({ multi = false } = {}) {
+async function startImageStamp() {
   if (!state.pdfDoc) return;
   if (!isEditorMode()) {
     if (modeController) modeController.enterEditorMode();
@@ -2498,6 +2579,7 @@ async function startImageStamp({ multi = false } = {}) {
   }
   closeAllMenus();
   cancelStampEditor({ silent: true });
+  clearPendingStampPlacement();
   stopTextDetection({ silent: true });
   const api = window.puthiflowApi;
 
@@ -2506,22 +2588,28 @@ async function startImageStamp({ multi = false } = {}) {
   try {
     if (api && api.openFileDialog && api.readImageBuffer) {
       const result = await api.openFileDialog({
-        properties: multi ? ["openFile", "multiSelections"] : ["openFile"],
+        properties: ["openFile", "multiSelections"],
         filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }],
       });
       if (!result || result.canceled || !result.filePaths || !result.filePaths.length) return;
-      showBusy(multi ? `Reading ${result.filePaths.length} images…` : "Reading image…");
+      showBusy(
+        result.filePaths.length > 1
+          ? `Reading ${result.filePaths.length} images…`
+          : "Reading image…"
+      );
       busy = true;
       for (const filePath of result.filePaths) {
         const data = await api.readImageBuffer(filePath);
         entries.push(await prepareImageEntry(bytesFromIpc(data), fileLabel(filePath)));
       }
     } else {
-      const file = await pickImageFile();
-      if (!file) return;
-      showBusy("Reading image…");
+      const files = await pickImageFiles();
+      if (!files.length) return;
+      showBusy(files.length > 1 ? `Reading ${files.length} images…` : "Reading image…");
       busy = true;
-      entries.push(await prepareImageEntry(new Uint8Array(await file.arrayBuffer()), file.name));
+      for (const file of files) {
+        entries.push(await prepareImageEntry(new Uint8Array(await file.arrayBuffer()), file.name));
+      }
     }
   } catch (err) {
     if (busy) hideBusy();
@@ -2531,41 +2619,47 @@ async function startImageStamp({ multi = false } = {}) {
     return;
   }
   if (busy) hideBusy();
+  if (!entries.length) return;
+  if (!state.pdfDoc || !isEditorMode()) {
+    clearPendingStampPlacement();
+    return;
+  }
 
   if (entries.length === 1) {
     beginImagePlacement(entries[0].bytes, entries[0].mimeType, "image");
   } else {
-    // Multiple images: queue them for sequential placement
+    // Multiple images: queue them for sequential placement, one at a time.
     state.pendingStampQueue = entries;
     state.pendingStampQueueIndex = 0;
-    beginImagePlacement(entries[0].bytes, entries[0].mimeType, "image");
-    setStatus(`Image 1 of ${entries.length} placed. Click to place next, Esc to cancel.`);
+    placeNextQueuedImage();
   }
 }
 
 function cancelImageStamp() {
-  state.pendingStampBytes = null;
-  state.pendingStampType = null;
-  state.pendingStampKind = "image";
-  state.pendingStampQueue = null;
-  state.pendingStampQueueIndex = 0;
-  if (el.viewerContainer) el.viewerContainer.classList.remove("stamp-mode");
+  clearPendingStampPlacement();
   setStatus("Image placement cancelled");
 }
 
 function placeNextQueuedImage() {
-  if (!state.pendingStampQueue || state.pendingStampQueueIndex >= state.pendingStampQueue.length) {
-    state.pendingStampQueue = null;
-    state.pendingStampQueueIndex = 0;
-    cancelImageStamp();
+  if (!state.pdfDoc || !isEditorMode()) {
+    clearPendingStampPlacement();
     return;
   }
-  const entry = state.pendingStampQueue[state.pendingStampQueueIndex];
+  const queue = state.pendingStampQueue;
+  const index = state.pendingStampQueueIndex;
+  if (!queue || index >= queue.length) {
+    clearPendingStampPlacement();
+    return;
+  }
+  const entry = queue[index];
   state.pendingStampBytes = entry.bytes;
   state.pendingStampType = entry.mimeType;
   state.pendingStampKind = "image";
   if (el.viewerContainer) el.viewerContainer.classList.add("stamp-mode");
-  setStatus(`Image ${state.pendingStampQueueIndex + 1} of ${state.pendingStampQueue.length}: Click to place`);
+  setStatus(
+    `Image ${index + 1} of ${queue.length}: click on the page to place it (Esc to cancel).`
+  );
+  toast(`Click a page to place image ${index + 1} of ${queue.length}.`);
 }
 
 /** Starts the on-page stamp editor at the click position. */
@@ -2598,18 +2692,10 @@ async function handleStampPlacement(event) {
       kind,
     });
   } catch (err) {
+    clearPendingStampPlacement();
     const message = err && err.message ? err.message : String(err);
     setStatus(`Could not start image placement: ${message}`);
     toast(`Could not start image placement: ${message}`);
-  }
-
-  // If there are more images in queue, prepare next one after a short delay
-  if (state.pendingStampQueue && state.pendingStampQueueIndex < state.pendingStampQueue.length - 1) {
-    state.pendingStampQueueIndex++;
-    setTimeout(() => placeNextQueuedImage(), 100);
-  } else if (state.pendingStampQueue) {
-    state.pendingStampQueue = null;
-    state.pendingStampQueueIndex = 0;
   }
 }
 
@@ -2964,7 +3050,10 @@ function cancelStampEditor({ silent = false } = {}) {
   if (!stampEditorState.active) return;
   const kind = stampEditorState.kind;
   disposeStampEditor();
-  if (!silent) setStatus(kind === "signature" ? "Signature placement cancelled" : "Image placement cancelled");
+  if (!silent) {
+    clearPendingStampPlacement();
+    setStatus(kind === "signature" ? "Signature placement cancelled" : "Image placement cancelled");
+  }
 }
 
 async function confirmStampEditor() {
@@ -2976,9 +3065,12 @@ async function confirmStampEditor() {
   const imageBytes = editor.imageBytes;
   const mimeType = editor.mimeType;
   const isSignature = editor.kind === "signature";
+  // Snapshot the batch queue before the reload below resets transient state.
+  const queue = isSignature ? null : state.pendingStampQueue;
+  const nextIndex = state.pendingStampQueueIndex + 1;
   disposeStampEditor();
 
-  await applyStructuralOp(
+  const ok = await applyStructuralOp(
     isSignature ? "Placing signature…" : "Placing image…",
     (base) =>
       addImageStamp({
@@ -2999,6 +3091,25 @@ async function confirmStampEditor() {
         : `Image added to page ${pageNumber}`,
     }
   );
+  if (isSignature) return;
+  if (!ok) {
+    clearPendingStampPlacement();
+    return;
+  }
+  if (!state.pdfDoc || !isEditorMode()) {
+    clearPendingStampPlacement();
+    return;
+  }
+  if (queue && nextIndex < queue.length) {
+    state.pendingStampQueue = queue;
+    state.pendingStampQueueIndex = nextIndex;
+    placeNextQueuedImage();
+    return;
+  }
+  clearPendingStampPlacement();
+  if (queue && queue.length > 1) {
+    toast(`All ${queue.length} images added.`);
+  }
 }
 
 /** Wires the overlay's pointer, keyboard and button interactions once. */
@@ -3052,13 +3163,16 @@ const textDetectState = {
   pageNumber: 1,
   boxes: [],
   selected: null,
+  selectedKey: "",
+  edits: new Map(),
   view: null,
   mode: "detect",
   refreshToken: 0,
 };
 
-// Freetext rich text formatting state
+// Rich text formatting state shared by Add text, Note and Edit text overlays.
 const freetextFormatState = {
+  font: "Nirmala UI",
   bold: false,
   italic: false,
   underline: false,
@@ -3083,23 +3197,97 @@ function hideTextZoneToolbar() {
   }
 }
 
-/** Applies the sidebar font size/colour to new and selected text editors. */
-function applyTextStyle(quiet) {
-  const size = Number(el.textSize && el.textSize.value) || 14;
-  const color = (el.textColor && el.textColor.value) || "#000000";
-  if (el.textSizeValue) el.textSizeValue.textContent = String(size);
+function currentTextDecoration() {
+  const decorations = [];
+  if (freetextFormatState.underline) decorations.push("underline");
+  if (freetextFormatState.strikethrough) decorations.push("line-through");
+  return decorations.length ? decorations.join(" ") : "none";
+}
+
+/** Applies the shared rich-text state to an inline editor element. */
+function applyEditorInlineStyle(div) {
+  if (!div || !div.style) return;
+  div.style.fontFamily = fontFamilyFor(freetextFormatState.font || "Nirmala UI");
+  div.style.fontWeight = freetextFormatState.bold ? "700" : "400";
+  div.style.fontStyle = freetextFormatState.italic ? "italic" : "normal";
+  div.style.textDecoration = currentTextDecoration();
+  div.style.textAlign = freetextFormatState.alignment || "left";
+  div.style.backgroundColor = freetextFormatState.backgroundColor || "";
+}
+
+function dispatchEditorStyle() {
   try {
     // 11 = FREETEXT_SIZE, 12 = FREETEXT_COLOR in pdf.js' parameter enum.
-    eventBus.dispatch("switchannotationeditorparams", { type: 11, value: size });
-    eventBus.dispatch("switchannotationeditorparams", { type: 12, value: color });
+    if (eventBus && typeof eventBus.dispatch === "function") {
+      eventBus.dispatch("switchannotationeditorparams", {
+        type: 11,
+        value: freetextFormatState.fontSize,
+      });
+      eventBus.dispatch("switchannotationeditorparams", {
+        type: 12,
+        value: freetextFormatState.color,
+      });
+    }
   } catch (_) {
     /* older pdf.js builds ignore editor params */
   }
+}
+
+/** Writes the CSS variables and injected stylesheet used by pdf.js freetext. */
+function applyTextFormatCss() {
+  const family = fontFamilyFor(freetextFormatState.font || "Nirmala UI");
+  const root = document.documentElement;
+  root.style.setProperty("--pf-editor-font", family);
+  root.style.setProperty("--pf-editor-font-weight", freetextFormatState.bold ? "700" : "400");
+  root.style.setProperty("--pf-editor-font-style", freetextFormatState.italic ? "italic" : "normal");
+  root.style.setProperty("--pf-editor-text-decoration", currentTextDecoration());
+  root.style.setProperty("--pf-editor-text-align", freetextFormatState.alignment || "left");
+  root.style.setProperty("--pf-editor-bg", freetextFormatState.backgroundColor || "transparent");
+
+  let style = document.getElementById("pf-font-style");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "pf-font-style";
+    document.head.appendChild(style);
+  }
+  style.textContent = `
+    .annotationEditorLayer .freeTextEditor,
+    .annotationEditorLayer .freeTextEditor .internal,
+    .annotationEditorLayer .freeTextEditor .internal[contenteditable="true"] {
+      font-family: var(--pf-editor-font, ${family}) !important;
+      font-weight: var(--pf-editor-font-weight, 400) !important;
+      font-style: var(--pf-editor-font-style, normal) !important;
+      text-decoration: var(--pf-editor-text-decoration, none) !important;
+      text-align: var(--pf-editor-text-align, left) !important;
+      background-color: var(--pf-editor-bg, transparent) !important;
+    }
+  `;
+}
+
+function syncTextFormatControls() {
+  if (el.fontSelect) el.fontSelect.value = freetextFormatState.font;
+  if (el.textSize) el.textSize.value = String(freetextFormatState.fontSize);
+  if (el.textSizeValue) el.textSizeValue.textContent = String(freetextFormatState.fontSize);
+  if (el.textColor) el.textColor.value = freetextFormatState.color;
+  if (el.freetextBg) {
+    el.freetextBg.value = freetextFormatState.backgroundColor || "#FFFFCC";
+  }
+  updateFreetextFormatButtons();
+}
+
+/** Applies the sidebar font size/colour to new and selected text editors. */
+function applyTextStyle(quiet) {
+  const size = Number(el.textSize && el.textSize.value) || freetextFormatState.fontSize || 14;
+  const color = (el.textColor && el.textColor.value) || freetextFormatState.color || "#000000";
+  freetextFormatState.fontSize = size;
+  freetextFormatState.color = color;
+  syncTextFormatControls();
+  dispatchEditorStyle();
   if (!quiet) setStatus(`Text style: ${size}px, ${color}`);
 }
 
 /* ------------------------------------------------------------------ */
-/* Freetext rich text formatting                                       */
+/* Rich text formatting                                               */
 /* ------------------------------------------------------------------ */
 
 function toggleFreetextFormat(format) {
@@ -3117,20 +3305,17 @@ function toggleFreetextFormat(format) {
       freetextFormatState.strikethrough = !freetextFormatState.strikethrough;
       break;
   }
-  updateFreetextFormatButtons();
   applyFreetextFormat();
 }
 
 function setFreetextAlignment(alignment) {
   freetextFormatState.alignment = alignment;
-  updateFreetextFormatButtons();
   applyFreetextFormat();
 }
 
 function applyFreetextSize() {
   const size = Number(el.freetextSize && el.freetextSize.value) || 14;
   freetextFormatState.fontSize = size;
-  if (el.freetextSizeValue) el.freetextSizeValue.textContent = String(size);
   applyFreetextFormat();
 }
 
@@ -3161,13 +3346,6 @@ function clearFreetextFormat() {
   freetextFormatState.fontSize = 14;
   freetextFormatState.color = "#000000";
   freetextFormatState.backgroundColor = null;
-
-  if (el.freetextSize) el.freetextSize.value = "14";
-  if (el.freetextSizeValue) el.freetextSizeValue.textContent = "14";
-  if (el.freetextColor) el.freetextColor.value = "#000000";
-  if (el.freetextBg) el.freetextBg.value = "#FFFFCC";
-
-  updateFreetextFormatButtons();
   applyFreetextFormat();
 }
 
@@ -3183,40 +3361,10 @@ function updateFreetextFormatButtons() {
 }
 
 function applyFreetextFormat() {
-  // Apply formatting via pdf.js annotation editor params (13 = FREETEXT_BOLD, etc.)
-  try {
-    eventBus.dispatch("switchannotationeditorparams", {
-      type: 13,
-      value: freetextFormatState.bold ? "true" : "false",
-    });
-    eventBus.dispatch("switchannotationeditorparams", {
-      type: 14,
-      value: freetextFormatState.italic ? "true" : "false",
-    });
-    eventBus.dispatch("switchannotationeditorparams", {
-      type: 15,
-      value: freetextFormatState.underline ? "true" : "false",
-    });
-    eventBus.dispatch("switchannotationeditorparams", {
-      type: 11,
-      value: freetextFormatState.fontSize,
-    });
-    eventBus.dispatch("switchannotationeditorparams", {
-      type: 12,
-      value: freetextFormatState.color,
-    });
-    // Alignment: pdf.js uses different param types
-    if (freetextFormatState.alignment !== "left") {
-      eventBus.dispatch("switchannotationeditorparams", {
-        type: 16,
-        value: freetextFormatState.alignment,
-      });
-    }
-  } catch (_) {
-    /* older pdf.js builds ignore editor params */
-  }
+  applyTextFormatCss();
+  syncTextFormatControls();
+  dispatchEditorStyle();
 
-  // Update status
   const parts = [];
   if (freetextFormatState.bold) parts.push("Bold");
   if (freetextFormatState.italic) parts.push("Italic");
@@ -3237,7 +3385,8 @@ function showFreetextFormatToolbar() {
 }
 
 function hideFreetextFormatToolbar() {
-  if (el.groupFreetextFormat) el.groupFreetextFormat.hidden = true;
+  // Formatting stays available while the Editor sidebar is open; the whole
+  // section is hidden in View mode by setWorkspaceMode.
 }
 
 /** Starts the read-only text-zone detection overlay for the current page. */
@@ -3259,6 +3408,7 @@ function stopTextDetection({ silent = false } = {}) {
   textDetectState.active = false;
   textDetectState.boxes = [];
   textDetectState.selected = null;
+  textDetectState.selectedKey = "";
   textDetectState.view = null;
   textDetectState.mode = "detect";
   textDetectState.refreshToken += 1;
@@ -3308,6 +3458,7 @@ async function refreshTextDetection() {
     scale
   );
   textDetectState.selected = null;
+  textDetectState.selectedKey = "";
   textDetectState.mode = "detect";
   textDetectState.view = {
     pageWidth: raw.pageWidth || viewport.width / scale,
@@ -3357,6 +3508,23 @@ function markSelectedTextZone(index) {
   }
 }
 
+function textLineEditKey(pageNumber, line) {
+  const rect = line && line.rect ? line.rect : { left: 0, top: 0, width: 0, height: 0 };
+  return [
+    Number(pageNumber) || 1,
+    Math.round(rect.left),
+    Math.round(rect.top),
+    Math.round(rect.width),
+    Math.round(rect.height),
+    String((line && line.text) || ""),
+  ].join("|");
+}
+
+function editForSelection() {
+  if (!textDetectState.selectedKey) return null;
+  return textDetectState.edits.get(textDetectState.selectedKey) || null;
+}
+
 function selectTextZone(box, index) {
   const line = findTextLineAt(textDetectState.boxes, {
     x: box.left + box.width / 2,
@@ -3364,12 +3532,19 @@ function selectTextZone(box, index) {
   });
   if (!line) return;
   textDetectState.selected = line;
+  textDetectState.selectedKey = textLineEditKey(textDetectState.pageNumber, line);
   textDetectState.mode = "detect";
   markSelectedTextZone(Number.isInteger(index) ? index : textDetectState.boxes.indexOf(box));
   renderTextZoneToolbar();
-  setStatus(
-    "Replace adds an editable text overlay; the original text remains underneath."
-  );
+  if (editForSelection()) {
+    setStatus(
+      "This line already has an overlay. Update or remove it; the original text remains underneath."
+    );
+  } else {
+    setStatus(
+      "Replace adds an editable text overlay; the original text remains underneath."
+    );
+  }
 }
 
 function renderTextZoneToolbar() {
@@ -3377,10 +3552,11 @@ function renderTextZoneToolbar() {
   const selected = textDetectState.selected;
   if (!toolbar || !selected) return;
   toolbar.textContent = "";
+  const edit = editForSelection();
 
   const preview = document.createElement("div");
   preview.className = "text-zone-preview";
-  preview.textContent = selected.text;
+  preview.textContent = edit ? `${selected.text}  ->  ${edit.text}` : selected.text;
   preview.title = selected.text;
 
   const actions = document.createElement("div");
@@ -3389,7 +3565,7 @@ function renderTextZoneToolbar() {
   const replace = document.createElement("button");
   replace.className = "btn-primary";
   replace.type = "button";
-  replace.textContent = "Replace";
+  replace.textContent = edit ? "Update" : "Replace";
   replace.addEventListener("click", showReplaceForm);
 
   const close = document.createElement("button");
@@ -3398,7 +3574,18 @@ function renderTextZoneToolbar() {
   close.textContent = "Close";
   close.addEventListener("click", () => applyEditorMode("select"));
 
-  actions.append(replace, close);
+  actions.append(replace);
+  if (edit) {
+    const remove = document.createElement("button");
+    remove.className = "btn-secondary";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      void removeTextOverlayForSelection();
+    });
+    actions.append(remove);
+  }
+  actions.append(close);
   toolbar.append(preview, actions);
   toolbar.hidden = false;
   positionTextZoneToolbar();
@@ -3408,21 +3595,22 @@ function showReplaceForm() {
   const toolbar = el.textZoneToolbar;
   const selected = textDetectState.selected;
   if (!toolbar || !selected) return;
+  const edit = editForSelection();
   textDetectState.mode = "replace";
   toolbar.textContent = "";
 
   const original = document.createElement("div");
   original.className = "replace-original";
-  original.textContent = selected.text;
+  original.textContent = edit ? `${selected.text} -> ${edit.text}` : selected.text;
 
   const label = document.createElement("label");
   label.className = "replace-label";
   label.htmlFor = "replace-input";
-  label.textContent = "Replacement text";
+  label.textContent = edit ? "Updated text" : "Replacement text";
 
   const input = document.createElement("textarea");
   input.id = "replace-input";
-  input.value = selected.text;
+  input.value = edit ? edit.text : selected.text;
   input.spellcheck = false;
   input.setAttribute("aria-label", "Replacement text");
   input.addEventListener("keydown", (event) => {
@@ -3443,7 +3631,7 @@ function showReplaceForm() {
   const place = document.createElement("button");
   place.className = "btn-primary";
   place.type = "button";
-  place.textContent = "Place overlay";
+  place.textContent = edit ? "Update overlay" : "Place overlay";
   place.addEventListener("click", confirmTextOverlay);
 
   const cancel = document.createElement("button");
@@ -3455,7 +3643,18 @@ function showReplaceForm() {
     renderTextZoneToolbar();
   });
 
-  actions.append(place, cancel);
+  actions.append(place);
+  if (edit) {
+    const remove = document.createElement("button");
+    remove.className = "btn-secondary";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      void removeTextOverlayForSelection();
+    });
+    actions.append(remove);
+  }
+  actions.append(cancel);
   toolbar.append(original, label, input, actions);
   toolbar.hidden = false;
   positionTextZoneToolbar();
@@ -3533,6 +3732,14 @@ function switchAnnotationEditorMode(mode) {
   });
 }
 
+function styleTextOverlayEditor(editor) {
+  if (!editor) return;
+  if (editor.editorDiv) applyEditorInlineStyle(editor.editorDiv);
+  if (editor.div && editor.div.style) {
+    editor.div.style.textAlign = freetextFormatState.alignment || "left";
+  }
+}
+
 /**
  * Commits a pdf.js freeText annotation at `box` (display pixels). The PDF text
  * is never rewritten: the annotation sits on top of the original glyphs.
@@ -3566,6 +3773,7 @@ async function insertTextOverlay({ pageNumber, box, text, fontSize, color }) {
     if (!editor) throw new Error("The text editor could not be created.");
     if (typeof editor.enableEditMode === "function") editor.enableEditMode();
     if (editor.editorDiv) editor.editorDiv.textContent = text;
+    styleTextOverlayEditor(editor);
     if (typeof editor.commit === "function") editor.commit();
   } catch (error) {
     failure = error;
@@ -3580,6 +3788,87 @@ async function insertTextOverlay({ pageNumber, box, text, fontSize, color }) {
   return editor;
 }
 
+/** Updates an existing freeText overlay in place so a line can be edited again. */
+async function updateTextOverlay(edit, { text, fontSize, color }) {
+  if (!edit || !edit.editor) {
+    throw new Error("The existing text overlay is no longer available. Reload the page.");
+  }
+  const editor = edit.editor;
+  await switchAnnotationEditorMode(AnnotationEditorType.FREETEXT);
+  let failure = null;
+  try {
+    if (typeof editor.enableEditMode === "function") editor.enableEditMode();
+    if (editor.editorDiv) editor.editorDiv.textContent = text;
+    styleTextOverlayEditor(editor);
+    if (typeof editor.updateParams === "function") {
+      if (Number.isFinite(fontSize)) editor.updateParams(11, fontSize);
+      if (color) editor.updateParams(12, color);
+    }
+    if (typeof editor.commit === "function") editor.commit();
+  } catch (error) {
+    failure = error;
+  }
+  try {
+    await switchAnnotationEditorMode(AnnotationEditorType.NONE);
+  } catch (_) {
+    /* restoring view mode is best-effort */
+  }
+  if (failure) throw failure;
+  edit.text = text;
+  edit.fontSize = fontSize;
+  edit.color = color;
+}
+
+/** Removes a previously created overlay from the PDF annotation storage. */
+async function removeTextOverlay(edit) {
+  if (!edit || !edit.editor) return;
+  const editor = edit.editor;
+  await switchAnnotationEditorMode(AnnotationEditorType.FREETEXT);
+  let failure = null;
+  try {
+    if (typeof editor.remove === "function") {
+      editor.remove();
+    } else {
+      if (typeof editor.enableEditMode === "function") editor.enableEditMode();
+      if (editor.editorDiv) editor.editorDiv.textContent = "";
+      if (typeof editor.commit === "function") editor.commit();
+    }
+  } catch (error) {
+    failure = error;
+  }
+  try {
+    await switchAnnotationEditorMode(AnnotationEditorType.NONE);
+  } catch (_) {
+    /* restoring view mode is best-effort */
+  }
+  if (failure) throw failure;
+  edit.editor = null;
+}
+
+async function removeTextOverlayForSelection() {
+  const key = textDetectState.selectedKey;
+  const edit = editForSelection();
+  if (!edit) return;
+  showBusy("Removing text overlay…");
+  try {
+    await removeTextOverlay(edit);
+    textDetectState.edits.delete(key);
+    if (textDetectState.selectedKey === key) textDetectState.selectedKey = "";
+    markDirty(true);
+    textDetectState.mode = "detect";
+    hideTextZoneToolbar();
+    setStatus("Text overlay removed.");
+    toast("Text overlay removed.");
+    refreshTextDetection().catch(() => {});
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    setStatus(`Could not remove the text overlay: ${message}`);
+    toast(`Could not remove text overlay: ${message}`);
+  } finally {
+    hideBusy();
+  }
+}
+
 async function confirmTextOverlay() {
   const selected = textDetectState.selected;
   if (!selected) return;
@@ -3590,6 +3879,7 @@ async function confirmTextOverlay() {
     if (input) input.focus();
     return;
   }
+  const existing = editForSelection();
   // A freeText editor is anchored on its text baseline, so the detected line
   // bottom (baseline) is the offset, and the line height becomes the default
   // font size so the replacement matches what it covers.
@@ -3604,29 +3894,61 @@ async function confirmTextOverlay() {
     width: selected.rect.width,
     height: selected.rect.height,
   };
-  if (el.textSize && detected) {
-    el.textSize.value = String(fontSize);
-    if (el.textSizeValue) el.textSizeValue.textContent = String(fontSize);
-  }
-  showBusy("Adding text overlay…");
+  freetextFormatState.fontSize = fontSize;
+  freetextFormatState.color = color;
+  syncTextFormatControls();
+  dispatchEditorStyle();
+  const pageNumber = textDetectState.pageNumber;
+  const key = textLineEditKey(pageNumber, selected);
+  showBusy(existing ? "Updating text overlay…" : "Adding text overlay…");
   try {
-    await insertTextOverlay({
-      pageNumber: textDetectState.pageNumber,
-      box: anchor,
-      text,
-      fontSize,
-      color,
-    });
-    markDirty(true);
-    textDetectState.mode = "detect";
-    hideTextZoneToolbar();
-    setStatus("Text overlay added over the original (original text remains underneath).");
-    toast("Text overlay added. The original text is still underneath.");
+    if (existing) {
+      await updateTextOverlay(existing, { text, fontSize, color });
+      markDirty(true);
+      textDetectState.mode = "detect";
+      hideTextZoneToolbar();
+      const count = Array.from(textDetectState.edits.values()).filter(
+        (edit) => edit.pageNumber === pageNumber
+      ).length;
+      setStatus(
+        `Text overlay updated over the original (original text remains underneath). ${count} edit(s) on this page.`
+      );
+      toast("Text overlay updated. The original text is still underneath.");
+    } else {
+      const editor = await insertTextOverlay({
+        pageNumber,
+        box: anchor,
+        text,
+        fontSize,
+        color,
+      });
+      textDetectState.edits.set(key, {
+        key,
+        pageNumber,
+        rect: { ...selected.rect },
+        originalText: selected.text,
+        text,
+        fontSize,
+        color,
+        editor,
+      });
+      markDirty(true);
+      textDetectState.mode = "detect";
+      hideTextZoneToolbar();
+      const count = Array.from(textDetectState.edits.values()).filter(
+        (edit) => edit.pageNumber === pageNumber
+      ).length;
+      setStatus(
+        `Text overlay added over the original (original text remains underneath). ${count} edit(s) on this page.`
+      );
+      toast("Text overlay added. The original text is still underneath.");
+    }
     refreshTextDetection().catch(() => {});
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
-    setStatus(`Could not add the text overlay: ${message}`);
-    toast(`Could not add text overlay: ${message}`);
+    const action = existing ? "update" : "add";
+    setStatus(`Could not ${action} the text overlay: ${message}`);
+    toast(`Could not ${action} text overlay: ${message}`);
   } finally {
     hideBusy();
   }
@@ -4450,6 +4772,9 @@ function bindUi() {
   el.toolFreetext = $("tool-freetext");
   el.toolImage = $("tool-image");
   el.toolSign = $("tool-sign");
+  el.toolBookmark = $("tool-bookmark");
+  el.toolAttach = $("tool-attach");
+  el.toolExport = $("tool-export");
   el.btnSearchPrev = $("btn-search-prev");
   el.btnSearchNext = $("btn-search-next");
   el.btnModeToggle = $("btn-mode-toggle");
@@ -4463,11 +4788,12 @@ function bindUi() {
   el.textSizeValue = $("text-size-value");
   el.textColor = $("text-color");
 
-  // Freetext formatting
+  // The unified text-formatting panel keeps one size/color pair. These aliases
+  // keep the older freetext formatting helpers pointing at those controls.
   el.groupFreetextFormat = $("group-freetext-format");
-  el.freetextSize = $("freetext-size");
-  el.freetextSizeValue = $("freetext-size-value");
-  el.freetextColor = $("freetext-color");
+  el.freetextSize = el.textSize;
+  el.freetextSizeValue = el.textSizeValue;
+  el.freetextColor = el.textColor;
   el.freetextBg = $("freetext-bg");
   el.fmtBold = $("fmt-bold");
   el.fmtItalic = $("fmt-italic");
@@ -4606,7 +4932,10 @@ function bindUi() {
   on("tool-redact", "click", () => applyEditorMode("redact", { remember: true }));
   on("tool-sign", "click", () => applyEditorMode("signature"));
   on("tool-freetext", "click", () => applyEditorMode("freetext", { remember: true }));
-  on("tool-image", "click", (event) => startImageStamp({ multi: event.shiftKey }));
+  on("tool-image", "click", () => startImageStamp());
+  on("tool-bookmark", "click", () => applyEditorMode("bookmark"));
+  on("tool-attach", "click", () => applyEditorMode("attach"));
+  on("tool-export", "click", () => runMenuAction(() => savePdf(), { requiresEditor: false }));
   on("font-select", "change", () => applySelectedFont());
   on("text-size", "input", () => applyTextStyle(true));
   on("text-color", "input", () => applyTextStyle(true));

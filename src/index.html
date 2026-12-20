@@ -2280,6 +2280,8 @@
       <!-- New editing tools -->
       <symbol id="pf-shape" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="18" cy="6" r="3"/><path d="M4 20l16-16"/></symbol>
       <symbol id="pf-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3 3a5 5 0 0 0 7.07-7.07l-1.72-1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3-3a5 5 0 0 0-7.07 7.07l1.71 1.71"/></symbol>
+      <symbol id="pf-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8Z"/></symbol>
+      <symbol id="pf-paperclip" viewBox="0 0 24 24"><path d="M20 11.5 11.4 20a5 5 0 0 1-7-7l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.2 8.2a1.8 1.8 0 0 1-2.6-2.6l7.6-7.6"/></symbol>
       <symbol id="pf-redact" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 12h10"/><path d="M12 7v10"/></symbol>
       <!-- Rich text formatting icons -->
       <symbol id="pf-bold" viewBox="0 0 24 24"><path d="M6 4h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H6V4Z"/><path d="M6 12h8"/></symbol>
@@ -2601,6 +2603,33 @@
           </div>
 
           <div class="editor-sidebar-section">
+            <div class="editor-sidebar-group">Content editing</div>
+            <div class="editor-tool-grid" role="group" aria-label="Content editing tools">
+              <button class="tool-btn" id="tool-edittext" type="button" disabled title="Detect text and add or update replacement text on top (the original text stays in the PDF)">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-edit-text"></use></svg><span class="label">Edit text</span>
+              </button>
+              <button class="tool-btn" id="tool-text" type="button" disabled title="Add text (Unicode/Bangla)">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-text"></use></svg><span class="label">Add text</span>
+              </button>
+              <button class="tool-btn" id="tool-image" type="button" disabled title="Add images to page (choose one or more)">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-image"></use></svg><span class="label">Add image</span>
+              </button>
+              <button class="tool-btn" id="tool-link" type="button" disabled title="Add or edit link">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-link"></use></svg><span class="label">Add / edit link</span>
+              </button>
+              <button class="tool-btn" id="tool-bookmark" type="button" disabled title="Add a PDF bookmark to a page">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-bookmark"></use></svg><span class="label">Bookmark</span>
+              </button>
+              <button class="tool-btn" id="tool-attach" type="button" disabled title="Embed a file attachment in this PDF">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-paperclip"></use></svg><span class="label">Attach file</span>
+              </button>
+              <button class="tool-btn" id="tool-export" type="button" disabled title="Export / save a copy of this PDF">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-export"></use></svg><span class="label">Export file</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-sidebar-section">
             <div class="editor-sidebar-group">Select / annotate</div>
             <div class="editor-tool-grid" id="group-editor-tools" role="group" aria-label="Editing tools">
               <button class="tool-btn active" id="tool-select" type="button" disabled title="Select and move">
@@ -2621,9 +2650,6 @@
               <button class="tool-btn" id="tool-shape" type="button" disabled title="Add shapes (rect, ellipse, line, arrow)">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-shape"></use></svg><span class="label">Shape</span>
               </button>
-              <button class="tool-btn" id="tool-link" type="button" disabled title="Add link">
-                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-link"></use></svg><span class="label">Link</span>
-              </button>
               <button class="tool-btn" id="tool-redact" type="button" disabled title="Redact text (permanently remove)">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-redact"></use></svg><span class="label">Redact</span>
               </button>
@@ -2631,14 +2657,8 @@
           </div>
 
           <div class="editor-sidebar-section">
-            <div class="editor-sidebar-group">Text / notes</div>
-            <div class="editor-tool-grid" role="group" aria-label="Text tools">
-              <button class="tool-btn" id="tool-text" type="button" disabled title="Add text (Unicode/Bangla)">
-                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-text"></use></svg><span class="label">Text</span>
-              </button>
-              <button class="tool-btn" id="tool-edittext" type="button" disabled title="Detect text and add replacement text on top (the original text stays in the PDF)">
-                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-edit-text"></use></svg><span class="label">Edit text</span>
-              </button>
+            <div class="editor-sidebar-group">Notes &amp; signature</div>
+            <div class="editor-tool-grid" role="group" aria-label="Note tools">
               <button class="tool-btn" id="tool-freetext" type="button" disabled title="Add sticky note">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-note"></use></svg><span class="label">Note</span>
               </button>
@@ -2648,17 +2668,8 @@
             </div>
           </div>
 
-          <div class="editor-sidebar-section">
-            <div class="editor-sidebar-group">Insert</div>
-            <div class="editor-tool-grid" role="group" aria-label="Insert tools">
-              <button class="tool-btn" id="tool-image" type="button" disabled title="Add image to page (Shift+Click for multiple)">
-                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-image"></use></svg><span class="label">Image</span>
-              </button>
-            </div>
-          </div>
-
           <div class="editor-sidebar-section" id="group-forms">
-            <div class="editor-sidebar-group">Forms</div>
+            <div class="editor-sidebar-group">Forms &amp; recognition</div>
             <div class="form-actions">
               <button class="form-btn" id="form-scan" type="button" disabled title="Detect fillable form fields">
                 Find fields
@@ -2686,7 +2697,7 @@
           </div>
 
           <div class="editor-sidebar-section" id="group-font">
-            <div class="editor-sidebar-group">Text font</div>
+            <div class="editor-sidebar-group">Text formatting</div>
             <select class="font-select" id="font-select" title="Text font (Unicode/Bangla supported)" aria-label="Text font" disabled>
               <optgroup label="Bangla Unicode">
                 <option value="Nirmala UI">Nirmala UI (Unicode)</option>
@@ -2708,19 +2719,7 @@
                 <option value="Times New Roman">Times New Roman</option>
               </optgroup>
             </select>
-            <div class="text-style-row">
-              <label class="text-style-label" for="text-size">Size</label>
-              <input type="range" id="text-size" min="6" max="72" step="1" value="14" aria-label="Text size" />
-              <span class="text-style-value" id="text-size-value">14</span>
-              <label class="text-style-label" for="text-color">Color</label>
-              <input type="color" id="text-color" value="#000000" aria-label="Text color" />
-            </div>
-            <div class="editor-sidebar-note">Tip: select text, then highlight/underline. Text tool supports Unicode/Bangla.</div>
-          </div>
-
-          <div class="editor-sidebar-section" id="group-freetext-format" hidden>
-            <div class="editor-sidebar-group">Freetext formatting</div>
-            <div class="freetext-toolbar" role="toolbar" aria-label="Freetext formatting">
+            <div class="freetext-toolbar" id="group-freetext-format" role="toolbar" aria-label="Text formatting">
               <div class="freetext-format-row">
                 <button class="format-btn" id="fmt-bold" type="button" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed="false">
                   <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-bold"></use></svg>
@@ -2752,15 +2751,15 @@
               </div>
               <div class="freetext-format-sep"></div>
               <div class="freetext-format-row">
-                <label class="text-style-label" for="freetext-size">Size</label>
-                <input type="range" id="freetext-size" min="8" max="72" step="1" value="14" aria-label="Freetext size" />
-                <span class="text-style-value" id="freetext-size-value">14</span>
-                <label class="text-style-label" for="freetext-color">Color</label>
-                <input type="color" id="freetext-color" value="#000000" aria-label="Freetext color" />
+                <label class="text-style-label" for="text-size">Size</label>
+                <input type="range" id="text-size" min="6" max="72" step="1" value="14" aria-label="Text size" />
+                <span class="text-style-value" id="text-size-value">14</span>
+                <label class="text-style-label" for="text-color">Color</label>
+                <input type="color" id="text-color" value="#000000" aria-label="Text color" />
               </div>
               <div class="freetext-format-row">
                 <label class="text-style-label" for="freetext-bg">Background</label>
-                <input type="color" id="freetext-bg" value="#FFFFCC" aria-label="Freetext background color" />
+                <input type="color" id="freetext-bg" value="#FFFFCC" aria-label="Text background color" />
                 <button class="format-btn" id="fmt-clear-bg" type="button" title="Clear background" aria-label="Clear background">
                   <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-eraser"></use></svg>
                 </button>
@@ -2769,7 +2768,7 @@
                 </button>
               </div>
             </div>
-            <div class="editor-sidebar-note">Rich text formatting applies to the active freetext annotation. Select text inside the note first.</div>
+            <div class="editor-sidebar-note">Formatting applies to new text, selected text and replacement overlays. Text tool supports Unicode/Bangla.</div>
           </div>
 
           <div class="editor-sidebar-section editor-sidebar-status">

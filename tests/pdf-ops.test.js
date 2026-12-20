@@ -114,6 +114,19 @@ describe("structural operations (real pdf-lib runner)", () => {
     expect(names).toMatch(/setBackground keeps every page for image backgrounds/);
     expect(names).toMatch(/setBackground rejects an invalid colour/);
   });
+
+  test("adds bookmarks and embedded file attachments", () => {
+    const names = report.checks.map((check) => check.name).join("\n");
+    expect(names).toMatch(/addBookmark adds an outline entry for the chosen page/);
+    expect(names).toMatch(/addBookmark appends multiple bookmarks in order/);
+    expect(names).toMatch(/addBookmark rejects out-of-range pages/);
+    expect(names).toMatch(/addBookmark rejects an empty title/);
+    expect(names).toMatch(/attachFileToPdf embeds the file name and bytes/);
+    expect(names).toMatch(/attachFileToPdf keeps the source document pages/);
+    expect(names).toMatch(/attachFileToPdf keeps earlier attachments/);
+    expect(names).toMatch(/attachFileToPdf rejects empty file data/);
+    expect(names).toMatch(/attachFileToPdf rejects a missing file name/);
+  });
 });
 
 describe("vendored pdf-lib bundle", () => {

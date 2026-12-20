@@ -38,6 +38,11 @@ function normalizeDegrees(value) {
  * `transform` is the page viewport transform and `scale` its scale factor. The
  * item is mapped through the viewport so rotated pages produce a correct
  * axis-aligned bounding box around the (possibly rotated) glyph run.
+ *
+ * The viewport maps PDF user space (y-up) to display space (y-down), so the
+ * transformed up axis (`mapped[2]`, `mapped[3]`) already points toward the
+ * glyph tops in display space. The box is built from the baseline along that
+ * axis.
  */
 export function textBoxForItem(item, transform, scale) {
   if (!hasText(item)) return null;
@@ -45,7 +50,7 @@ export function textBoxForItem(item, transform, scale) {
   const height = Math.hypot(mapped[2], mapped[3]);
   const fontSize = height || Math.hypot(mapped[0], mapped[1]) || 1;
   const right = { x: mapped[0] / fontSize, y: mapped[1] / fontSize };
-  const up = { x: -mapped[2] / fontSize, y: -mapped[3] / fontSize };
+  const up = { x: mapped[2] / fontSize, y: mapped[3] / fontSize };
   const width = (Number(item.width) || 0) * (Number(scale) || 1);
   const start = { x: mapped[4], y: mapped[5] };
 

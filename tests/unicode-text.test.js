@@ -8,7 +8,8 @@ const { fieldValueOf } = require("../src/form-fields.js");
 const { findTextLineAt, textBoxesForItems } = require("../src/text-detect.js");
 
 const SCALE = 2;
-const transform = [SCALE, 0, 0, SCALE, 0, 0];
+// Realistic y-down pdf.js viewport transform (200pt-tall page at scale 2).
+const transform = [SCALE, 0, 0, -SCALE, 0, 200 * SCALE];
 const item = (str, x, y, width, fontSize = 12) => ({
   str,
   width,

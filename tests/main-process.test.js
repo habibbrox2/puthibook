@@ -154,6 +154,7 @@ describe("IPC registration", () => {
   test("registers every channel the preload uses", () => {
     expect([...mockHandlers.keys()].sort()).toEqual([
       "puthiflow:add-ocr-text-layer",
+      "puthiflow:choose-attachment",
       "puthiflow:choose-directory",
       "puthiflow:get-metadata",
       "puthiflow:get-pending-file",
@@ -173,6 +174,27 @@ describe("IPC registration", () => {
       "puthiflow:update-install",
       "puthiflow:update-status",
     ]);
+  });
+
+  test("choose-attachment returns the selected file name and bytes", async () => {
+    const attachmentPath = path.join(tmpDir, "attachment.txt");
+    fs.writeFileSync(attachmentPath, "attached bytes");
+    mockDialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: [attachmentPath],
+    });
+    const result = await mockHandlers.get("puthiflow:choose-attachment")(trustedEvent);
+    expect(result.canceled).toBe(false);
+    expect(result.name).toBe("attachment.txt");
+    expect(Buffer.from(result.bytes).toString("utf8")).toBe("attached bytes");
+
+    mockDialog.showOpenDialog.mockResolvedValueOnce({
+      canceled: true,
+      filePaths: [],
+    });
+    await expect(mockHandlers.get("puthiflow:choose-attachment")(trustedEvent)).resolves.toEqual({
+      canceled: true,
+    });
   });
 
   test("open-file-dialog sanitizes caller options", async () => {

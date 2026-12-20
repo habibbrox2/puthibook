@@ -23,6 +23,7 @@ const {
 const APP_ID = "com.puthiflow.app";
 const MAX_PDF_BYTES = 512 * 1024 * 1024; // 512 MB guard against runaway reads
 const MAX_IMAGE_BYTES = 64 * 1024 * 1024; // 64 MB per exported/stamped image
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per embedded PDF attachment
 const MAX_EXPORT_PAGES = 500; // guard for "export every page as PNG"
 const ALLOWED_DIALOG_PROPERTIES = new Set([
   "openFile",
@@ -520,6 +521,34 @@ handleIpc("puthiflow:read-image-buffer", async (event, filePath) => {
     throw new Error("File was not selected by the user.");
   }
   return readImageFile(resolved);
+});
+
+handleIpc("puthiflow:choose-attachment", async () => {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: "Attach a file",
+    properties: ["openFile"],
+    filters: [{ name: "All files", extensions: ["*"] }],
+  });
+  if (result.canceled || !result.filePaths || !result.filePaths[0]) {
+    return { canceled: true };
+  }
+  const resolved = path.resolve(result.filePaths[0]);
+  let stat;
+  try {
+    stat = fs.statSync(resolved);
+  } catch (_) {
+    throw new Error("Attachment file not found.");
+  }
+  if (!stat.isFile()) throw new Error("Attachment path is not a file.");
+  if (stat.size === 0) throw new Error("The selected attachment is empty.");
+  if (stat.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error("The attachment is too large (limit 50 MB).");
+  }
+  return {
+    canceled: false,
+    name: path.basename(resolved),
+    bytes: fs.readFileSync(resolved),
+  };
 });
 
 handleIpc("puthiflow:save-pdf", async (event, payload) => {

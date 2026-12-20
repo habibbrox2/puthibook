@@ -33,6 +33,10 @@ const api = {
     return ipcRenderer.invoke("puthiflow:read-image-buffer", filePath);
   },
 
+  chooseAttachment: async () => {
+    return ipcRenderer.invoke("puthiflow:choose-attachment");
+  },
+
   savePdf: async (defaultPath, bytes) => {
     if (typeof defaultPath !== "string") {
       throw new Error("Invalid default file name.");

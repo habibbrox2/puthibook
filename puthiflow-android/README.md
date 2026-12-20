@@ -231,7 +231,7 @@ PdfCraft for Android is in beta.
 * Clone this repository
 * Make sure you have at least 3 GB of free disk space
 * Recognize text's models (12 MB, CC-BY-SA-4.0) are in `assets/models/`; `apps/pdfcraft-android/fetch-models.sh` downloads them again if you need to
-* enter `apps/pdfcraft-android/android` and run `./gradlew assembleRelease`, or open that folder in Android Studio and press Run.
+* enter `android` and run `./gradlew assembleRelease`, or open that folder in Android Studio and press Run.
 
 Build time dependencies:
 
@@ -253,7 +253,7 @@ Build time dependencies:
 ## Translating
 
 All of PdfCraft's text is in one file:
-[`apps/pdfcraft-android/android/app/src/main/res/values/strings.xml`](apps/pdfcraft-android/android/app/src/main/res/values/strings.xml).
+[`android/app/src/main/res/values/strings.xml`](android/app/src/main/res/values/strings.xml).
 To add a language:
 
 * copy it to a `values-<language>` folder beside it: `values-es/strings.xml` for Spanish, `values-pt-rBR/strings.xml` for Brazilian Portuguese

@@ -2009,7 +2009,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "7d6d0cfbf8a43028fd75e776cc4116aa402cb2beb5fb08963b490d9c72c0e1ad"
 
 [[asset]]
@@ -2020,7 +2020,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "c9cceb83a9f3cf11bb3b89f432138b7063f08b7c0d7dc9077f5154aa42e9f817"
 
 [[asset]]
@@ -2031,7 +2031,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "6b80e0372cef71f1bd59b659686aaee2c5f18bd0461cd8f04ce373fbce8df208"
 
 [[asset]]
@@ -2042,7 +2042,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "ae5d496ee63acd9c58258f3d9d0bad5bbc5f2114f5694f22ef878a7f51d7f0ee"
 
 [[asset]]
@@ -2053,7 +2053,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "b260bfa6b7c1e53c8fb9c1ec253c5cc6abdf4bb75ce61d8e3eb55d9eb227d5b1"
 
 [[asset]]
@@ -2064,7 +2064,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "449cd490bc5dbaaefdd0a8a685add9c31e35b85c7613a78f258e89474cbf4422"
 
 [[asset]]
@@ -2075,7 +2075,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "0150d3e04acf6516f63a0c1eba5ce2f71e33b49b0ae614ef7d5f29954c25f078"
 
 [[asset]]
@@ -2086,7 +2086,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "80552b9a13cfd4a0deb207e7bdda33166dfe7c930bec80312fb4b49c6d880fa5"
 
 [[asset]]
@@ -2097,7 +2097,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "6cb36dd37896ccd7a713d3048f5a1a78cbfc92357ae9154b4985a7eeb5628f4e"
 
 [[asset]]
@@ -2108,7 +2108,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "72776cecb58b56efc4d9f92139e60c42f780de26252f17e438cc26019e6dbd64"
 
 [[asset]]
@@ -2119,7 +2119,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "7d38fffb15d9c98371d232ec60db0f7a00deea3bf367e4dcc6153db6e92a7b77"
 
 [[asset]]
@@ -2130,7 +2130,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "5f6c76604f3decb2fe541d715d10ef0a0441e5a3d7c83dca562648dbce8578b0"
 
 [[asset]]
@@ -2141,7 +2141,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "0f7ad7cda5098753e8dc40b72a1f0c3314a04d79a41317a98354eeced5eb6f80"
 
 [[asset]]
@@ -2152,7 +2152,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "7a7461c5a3eef491c46bcb74cf0d21fd84c5c8131974bca592de9540125539ef"
 
 [[asset]]
@@ -2163,7 +2163,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "d9c9bd88bfe17f4b6c26d6f9a703cc8e34a64a8ce276a918c5736792e49ab66d"
 
 [[asset]]
@@ -2174,7 +2174,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "59b215b53a6d34117d3c2f096ff439f4dde7180f850a76fecdaab099749ff337"
 
 [[asset]]
@@ -2185,7 +2185,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "a3c1ff5d8cc7621efa3e56d315cd58d2cc2f03eadf0f4fa9927b411882e69be5"
 
 [[asset]]
@@ -2196,7 +2196,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "5f999cd410f0e28f48cd122c1b779dec5b9b3819bd8e7a5afa489d32e0982acf"
 
 [[asset]]
@@ -2207,7 +2207,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "e41d5980105e89acd34df387bae01c7558441bdb36bf336f84316cc9e26c125f"
 
 [[asset]]
@@ -2218,7 +2218,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "c94cd7e157e10a8b1e5d806dc63625c1a91282235de0dc7830508487389fdfe6"
 
 [[asset]]
@@ -2229,7 +2229,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "16986b8b450c004910e162d691ad7fe36c08e7048b47abc926b50fbe79a22bca"
 
 [[asset]]
@@ -2240,7 +2240,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "beb891b63752a71775c735464e83afda2c76f351994a295cdc0cc89ad6ddaf9a"
 
 [[asset]]
@@ -2251,7 +2251,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "38a18a5462b43651f741d730b282f909457f474527b3b947e398ed52bf1de6df"
 
 [[asset]]
@@ -2262,7 +2262,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "ac1942fd032e7026b600a6f27a7786488b37ee3d225cdc04f76da3582e95130a"
 
 [[asset]]
@@ -2273,7 +2273,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "e0495b028bdbac49ff7f4229f0af8f910880bd0f855a4c34aeccf718f7c49cc2"
 
 [[asset]]
@@ -2284,7 +2284,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "355117c260f711eb2da59d6c50ec78ecce09b7a23acf684f1d5752537705992e"
 
 [[asset]]
@@ -2295,7 +2295,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "22d0f74f0160d9250c1e9fee79958917087892a22fb94a15ac927d9ddbf21257"
 
 [[asset]]
@@ -2306,7 +2306,7 @@ source = "https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icon
 licence = "ISC"
 licence_file = "assets/icons/LICENSE-lucide.txt"
 kind = "icon"
-usage = "UI icon of the Android app, turned into Kotlin path data at build time (apps/pdfcraft-android/android/app/build.gradle.kts)"
+usage = "UI icon of the Android app, turned into Kotlin path data at build time (android/app/build.gradle.kts)"
 sha256 = "56b6c22f91045d4ee2bd5529668e454bfdc13760f82f89fb868a9e08a875bf26"
 
 [[asset]]

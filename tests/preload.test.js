@@ -37,6 +37,7 @@ describe("exposed API surface", () => {
     expect(Object.keys(exposed).sort()).toEqual([
       "addOcrTextLayer",
       "checkForUpdates",
+      "chooseAttachment",
       "chooseDirectory",
       "downloadUpdate",
       "getMetadata",
@@ -227,6 +228,11 @@ describe("image export bridge", () => {
 });
 
 describe("auto-update bridge", () => {
+  test("chooseAttachment asks the main process", async () => {
+    await api.chooseAttachment();
+    expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:choose-attachment");
+  });
+
   test("forwards every update action to its own channel", async () => {
     await api.getUpdateStatus();
     expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:update-status");
