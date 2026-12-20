@@ -2,8 +2,8 @@
 <resources>
     <!-- the app's surface, so nothing flashes before the first frame -->
     <color name="window_background">#FFFFFFFF</color>
-    <!-- PuthiFlow brand colors, the app icon's field (assets/app-icon/README.md) -->
-    <color name="ic_launcher_background">#FFB70228</color>
+    <!-- PuthiFlow brand Indigo 800, matching the app icon field (assets/brand/puthiflow-mark.svg) -->
+    <color name="ic_launcher_background">#FF0F1F4A</color>
 
     <style name="Theme.PuthiFlow" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>

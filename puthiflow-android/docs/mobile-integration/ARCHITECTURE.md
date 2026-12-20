@@ -373,11 +373,10 @@ Gradle Tasks → cargo-ndk → Rust native library → UniFFI bindgen → Kotlin
 - [ ] Update `R.java` generation (automatic via Gradle)
 
 ### 6.2 Branding Assets
-- [ ] Replace `assets/app-icon/` with PuthiFlow mark (SVG source)
-- [ ] Regenerate multi-resolution PNGs via `generate_icon.py` or Chrome headless
-- [ ] Update `assets/brand/puthiflow-mark.svg` (canonical SVG)
-- [ ] Update `assets/brand/BRAND_GUIDELINES.md` with regeneration command
-- [ ] Update launcher icon in `res/mipmap-*` directories
+- [x] Use the canonical PuthiFlow mark (`assets/brand/puthiflow-mark.svg`) for the Android launcher icon
+- [x] Render transparent 512 px PNG to `assets/app-icon/puthiflow/puthiflow-mark-512.png`
+- [x] Use `puthiflow/puthiflow-mark-512.png` in `app/build.gradle.kts` for `drawable-nodpi/ic_launcher_tile.png`
+- [x] Set adaptive launcher background to PuthiFlow Indigo 800 (`#0F1F4A`) and update Fastlane `icon.png`
 
 ### 6.3 Color System
 - [ ] Update `ui/Theme.kt: pdfColors` data class with PuthiFlow palette
