@@ -16,6 +16,7 @@
     "test": "jest",
     "verify:ocr": "node scripts/ocr-text-layer-check.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "node scripts/e2e-smoke.mjs",
     "tools:osv": "powershell -ExecutionPolicy Bypass -File scripts/install-osv-scanner.ps1",
     "security:deps": "tools\\bin\\osv-scanner.exe scan source -L package-lock.json"
   },
@@ -24,8 +25,6 @@
     "fontkit": "^3.0.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.0.378",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
@@ -35,20 +34,13 @@
     "axe-core": "^4.14.1",
     "electron": "^30.5.1",
     "electron-builder": "^24.13.3",
-    "electron-forge": "5.2.4",
     "electron-packager": "^17.0.0",
     "eslint": "^8.57.0",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
     "specweft": "^0.1.1"
-  },
-  "forge": {
-    "packagerConfig": {
-      "name": "PuthiBook",
-      "icon": "assets/brand/puthibook/puthibook.ico",
-      "asar": true
-    },
-    "makers": []
   },
   "build": {
     "appId": "com.puthibook.app",

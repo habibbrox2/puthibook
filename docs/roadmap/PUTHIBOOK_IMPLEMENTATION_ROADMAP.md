@@ -38,7 +38,7 @@
 | R23 | Conservative Stage-B CSS polish (tokens, focus rings, elevation) - no new controls | `src/index.html` |
 | R24 | appId + AppUserModelID -> `com.puthibook.app` (owner-approved) | `package.json`, `src/main.js` |
 | R25 | GitHub repo references -> `puthibook` in config/workflows (owner-approved; remote rename pending) | `package.json`, `.github/workflows/` |
-| R28 | Android applicationId -> `io.github.puthibook.pdfcraft` (owner-approved; new Play listing required - signing continuity broken by design) | `puthiflow-android/android/app/build.gradle.kts` |
+| R28 | Android applicationId -> `io.github.puthibook.pdfcraft` (owner-approved; new Play listing required - signing continuity broken by design) | `android/android/app/build.gradle.kts` |
 
 ### NEXT - low risk, no approval needed
 | ID | Item | Depends on |

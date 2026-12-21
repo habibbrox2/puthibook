@@ -16,4 +16,4 @@
 - `testing/` — test strategy
 
 ## Subprojects
-- `../puthiflow-android/` - Android subproject (same Git repo; Rust/Gradle). Build/test via `android-build.yml`; releases are built with the desktop app by the root `production-release.yml` workflow.
+- `../android/` - Android subproject (same Git repo; Rust/Gradle). Build/test via `android-build.yml`; releases are built with the desktop app by the root `production-release.yml` workflow.

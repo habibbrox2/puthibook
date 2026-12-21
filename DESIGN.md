@@ -200,7 +200,7 @@ Corner radius is used sparingly and consistently.
 - Brand assets: `assets/brand/` (logo, ICO, BRAND_GUIDELINES.md)
 - Installer script: `build/installer.nsh` (electron-builder NSIS include; legacy NSIS script archived under `docs/reports/legacy/`)
 - Sample PDF: `test.pdf` (used for UI testing)
-- Package config: `package.json`, `forge.config.js` (defines platform, capabilities)
+- Package config: `package.json` (`build` section, electron-builder — defines platform, capabilities)
 - Test artifacts: `test-artifacts/` (screenshots, e2e results)
 - CSS custom property: `--pf-editor-font` (applied to `document.documentElement`)
 - Color tokens: extracted from renderer.js color usage patterns

@@ -1,4 +1,4 @@
-﻿const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
+﻿const { app, BrowserWindow, ipcMain, dialog, shell, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
@@ -24,6 +24,8 @@ const {
 
 const APP_ID = "com.puthibook.app";
 const MAX_PDF_BYTES = 512 * 1024 * 1024; // 512 MB guard against runaway reads
+// Saving a renderer-supplied PDF payload uses the same budget as opening one.
+const MAX_SAVE_PDF_BYTES = MAX_PDF_BYTES;
 const MAX_IMAGE_BYTES = 64 * 1024 * 1024; // 64 MB per exported/stamped image
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per embedded PDF attachment
 const MAX_EXPORT_PAGES = 500; // guard for "export every page as PNG"
@@ -344,24 +346,54 @@ function setShellIntegration(enabled) {
   return { supported: true, enabled: shellMatches(plan) };
 }
 
-/**
- * Installed builds register themselves on first launch, so the right-click menu
- * works without an installer step. Development runs only do it when asked.
- * `--unregister-shell` removes every verb again (used by uninstallers).
- * Returns true when the app should quit without opening a window.
- */
-function initShellIntegration(argv) {
-  if (!isShellSupported()) return false;
+function shouldAutoRegisterShell(argv) {
   const args = Array.isArray(argv) ? argv : [];
+  return args.includes("--register-shell") || app.isPackaged;
+}
 
-  if (args.includes("--unregister-shell")) {
-    setShellIntegration(false);
-    return true;
+/** @type {Promise<void> | null} */
+let shellInitPromise = null;
+
+/**
+ * Installed builds register themselves on first launch after the window is
+ * shown, so the synchronous registry work never delays first paint. The status
+ * IPC awaits this promise so the renderer always sees the repaired state.
+ */
+function startShellIntegration(argv) {
+  if (!isShellSupported() || !shouldAutoRegisterShell(argv)) {
+    return Promise.resolve();
   }
-  if (args.includes("--register-shell") || app.isPackaged) {
-    if (!shellStatus().enabled) setShellIntegration(true);
-  }
-  return false;
+  return new Promise((resolve) => {
+    const run = () => {
+      setImmediate(() => {
+        try {
+          if (!shellStatus().enabled) setShellIntegration(true);
+        } catch (_) {
+          /* registry unavailable: leave the integration as it is */
+        } finally {
+          resolve();
+        }
+      });
+    };
+    if (
+      mainWindow &&
+      typeof mainWindow.once === "function" &&
+      typeof mainWindow.isVisible === "function" &&
+      !mainWindow.isVisible()
+    ) {
+      let settled = false;
+      const defer = () => {
+        if (settled) return;
+        settled = true;
+        run();
+      };
+      mainWindow.once("ready-to-show", defer);
+      const timer = setTimeout(defer, 2000);
+      if (timer && typeof timer.unref === "function") timer.unref();
+    } else {
+      run();
+    }
+  });
 }
 
 /** Only the dialog options the app actually uses survive. */
@@ -447,6 +479,7 @@ function createWindow() {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
+      webviewTag: false,
     },
   });
 
@@ -559,6 +592,10 @@ handleIpc("puthibook:choose-attachment", async () => {
 handleIpc("puthibook:save-pdf", async (event, payload) => {
   const { defaultPath, bytes } = payload || {};
   if (!isValidPdfBytes(bytes)) throw new Error("No valid PDF data supplied.");
+  const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
+  if (buf.length > MAX_SAVE_PDF_BYTES) {
+    throw new Error("The PDF is too large to save.");
+  }
   const result = await dialog.showSaveDialog(mainWindow || undefined, {
     title: "Save PDF",
     defaultPath: typeof defaultPath === "string" && defaultPath ? defaultPath : "document.pdf",
@@ -566,7 +603,6 @@ handleIpc("puthibook:save-pdf", async (event, payload) => {
   });
   if (result.canceled || !result.filePath) return { canceled: true };
   const target = /\.pdf$/i.test(result.filePath) ? result.filePath : `${result.filePath}.pdf`;
-  const buf = Buffer.from(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
   writeFileAtomic(target, buf);
   return { canceled: false, filePath: target };
 });
@@ -813,7 +849,10 @@ handleIpc("puthibook:get-pending-file", async () => {
   return launch;
 });
 
-handleIpc("puthibook:shell-status", async () => shellStatus());
+handleIpc("puthibook:shell-status", async () => {
+  if (shellInitPromise) await shellInitPromise;
+  return shellStatus();
+});
 
 handleIpc("puthibook:shell-set", async (event, enabled) => {
   if (typeof enabled !== "boolean") {
@@ -913,6 +952,34 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(() => {
+    // The renderer only ever needs to write sanitized text to the clipboard
+    // (pdf.js "copy all"); deny every other browser permission request/check.
+    const allowedPermissions = new Set(["clipboard-sanitized-write"]);
+    const isTrustedPermission = (webContents, permission) => {
+      if (!allowedPermissions.has(permission)) return false;
+      if (!webContents || typeof webContents.getURL !== "function") return false;
+      return isAllowedNavigation(webContents.getURL(), INDEX_FILE);
+    };
+    session.defaultSession.setPermissionRequestHandler(
+      (webContents, permission, callback) =>
+        callback(isTrustedPermission(webContents, permission))
+    );
+    session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
+      isTrustedPermission(webContents, permission)
+    );
+
+    // `--unregister-shell` is a headless maintenance command (uninstallers);
+    // handle it before the profile migration so it has no side effects.
+    if (
+      isShellSupported() &&
+      Array.isArray(process.argv) &&
+      process.argv.includes("--unregister-shell")
+    ) {
+      setShellIntegration(false);
+      app.quit();
+      return;
+    }
+
     // Continuity: copy the legacy PuthiFlow profile once before the renderer
     // loads, so theme and panel preferences survive the product rename.
     if (typeof app.getPath === "function") {
@@ -930,15 +997,12 @@ if (!gotTheLock) {
       }
     }
 
-    if (initShellIntegration(process.argv)) {
-      app.quit();
-      return;
-    }
-
     const launch = parseLaunchArgs(process.argv);
     if (launch.files.length) pendingLaunch = launch;
     createWindow();
     updater.scheduleAutoCheck();
+    // Registry checks/repairs run after the window is on screen.
+    shellInitPromise = startShellIntegration(process.argv);
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -960,11 +1024,11 @@ module.exports = {
   MAX_EXPORT_PAGES,
   MAX_IMAGE_BYTES,
   MAX_PDF_BYTES,
+  MAX_SAVE_PDF_BYTES,
   createWindow,
   getIconPath,
   getPdfFromArgs,
   getSamplePdfPath,
-  initShellIntegration,
   isImagePath,
   isPdfPath,
   isValidImageBytes,

@@ -72,7 +72,7 @@ A lightweight, secure PDF viewer/editor that balances comprehensive editing feat
 - Brand assets in `assets/brand/`
 - Installer script: `build/installer.nsh` (electron-builder NSIS include; legacy NSIS script archived under `docs/reports/legacy/`)
 - Sample PDF: `test.pdf` (fallback sample for the app and `scripts/make-sample-pdf.mjs`)
-- Package configuration: `package.json`, `forge.config.js`
+- Package configuration: `package.json` (`build` section, electron-builder)
 - Test artifacts: `test-artifacts/`
 - Build configuration: `build/`
 

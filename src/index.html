@@ -8,6 +8,8 @@
       content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>PuthiBook — Read. Create. Organize.</title>
+    <!-- Resolves the saved/OS theme before first paint (see branding-init.js). -->
+    <script src="./branding-init.js"></script>
     <link rel="icon" type="image/svg+xml" href="../assets/brand/puthibook/puthibook-mark.svg" />
     <link rel="stylesheet" href="./vendor/pdfjs/web/pdf_viewer.css" />
     <style>
@@ -2320,6 +2322,60 @@
       #status-text {
         max-width: 45%;
       }
+      /* ---------- Print ---------- */
+      #print-root {
+        display: none;
+      }
+      @media print {
+        @page {
+          margin: 10mm;
+        }
+        html,
+        body {
+          background: #fff;
+          height: auto;
+          overflow: visible;
+        }
+        #app,
+        #topbar,
+        #sidebar,
+        #toolbar,
+        #statusbar,
+        #editor-sidebar,
+        #page-thumbnail-sidebar,
+        #update-panel,
+        #toast,
+        #loading,
+        .empty-state,
+        #pages-menu,
+        #sidebar-scrim,
+        .modal-backdrop {
+          display: none !important;
+        }
+        #print-root {
+          display: block;
+        }
+        .print-page {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          break-inside: avoid;
+          page-break-inside: avoid;
+          break-after: page;
+          page-break-after: always;
+        }
+        .print-page:last-child {
+          break-after: auto;
+          page-break-after: auto;
+        }
+        .print-page canvas {
+          display: block;
+          width: auto;
+          height: auto;
+          max-width: 100%;
+          max-height: 250mm;
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         *,
         *::before,
@@ -2336,6 +2392,7 @@
       <!-- Window chrome -->
       <symbol id="pf-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
       <symbol id="pf-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></symbol>
+      <symbol id="pf-theme" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></symbol>
       <!-- Documents -->
       <symbol id="pf-folder" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h3.6l1.7 2H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
       <symbol id="pf-file" viewBox="0 0 24 24"><path d="M7 3.5h6.5L18 8v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M13.5 3.5V8H18M9 12.5h6M9 16h6"/></symbol>
@@ -2417,6 +2474,16 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button
+            class="btn-icon"
+            id="btn-theme"
+            type="button"
+            aria-label="Switch to dark theme"
+            title="Dark theme"
+            aria-pressed="false"
+          >
+            <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-theme"></use></svg>
+          </button>
           <button
             class="mode-toggle"
             id="btn-mode-toggle"

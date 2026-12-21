@@ -51,6 +51,7 @@ import {
   layerOffsetForBox,
   textBoxesForItems,
 } from "./text-detect.js";
+import { applyInitialTheme, toggleTheme } from "./branding.js";
 
 const AnnotationEditorType = pdfjsLib.AnnotationEditorType;
 
@@ -58,6 +59,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/build/pdf.worker.mjs";
 
 const MAX_SOURCE_BYTES_FOR_FALLBACK = 32 * 1024 * 1024;
 const MAX_BULK_EXPORT_PAGES = 300;
+// Bulk export is processed in page chunks so only one chunk of PNG bytes is
+// held at a time; each chunk is written before the next is rendered.
+const EXPORT_CHUNK_PAGES = 100;
 // Phone photos, WhatsApp/Imo images and stickers, and common forwards.
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "avif"];
 const IMAGE_FILE_RE = /\.(png|jpe?g|jfif|webp|gif|bmp|avif)$/i;
@@ -1271,9 +1275,69 @@ function fitWidth() {
   pdfViewer.currentScaleValue = "page-width";
 }
 
-function doPrint() {
-  if (!state.pdfDoc) return;
-  window.print();
+const PRINT_RENDER_SCALE = 1.5;
+
+let printInProgress = false;
+
+/**
+ * Prints the document by rasterising every page into a dedicated print root
+ * first. pdf.js only keeps pages near the viewport rendered, so calling
+ * window.print() against the live viewer would print blank pages elsewhere.
+ */
+async function doPrint() {
+  if (!state.pdfDoc || printInProgress) return;
+  printInProgress = true;
+  const doc = state.pdfDoc;
+  const token = state.loadToken;
+  const stale = document.getElementById("print-root");
+  if (stale) stale.remove();
+  showBusy("Preparing pages for print…");
+  try {
+    const printRoot = document.createElement("div");
+    printRoot.id = "print-root";
+    printRoot.setAttribute("aria-hidden", "true");
+    for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+      if (token !== state.loadToken) return;
+      setBusyText(`Preparing page ${pageNumber} of ${doc.numPages} for print…`);
+      const page = await doc.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: PRINT_RENDER_SCALE });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.ceil(viewport.width));
+      canvas.height = Math.max(1, Math.ceil(viewport.height));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("This page could not be rasterised.");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: context, viewport }).promise;
+      const sheet = document.createElement("div");
+      sheet.className = "print-page";
+      sheet.appendChild(canvas);
+      printRoot.appendChild(sheet);
+      page.cleanup();
+    }
+    document.body.appendChild(printRoot);
+    const cleanup = () => {
+      window.removeEventListener("afterprint", cleanup);
+      const node = document.getElementById("print-root");
+      if (node) node.remove();
+    };
+    window.addEventListener("afterprint", cleanup);
+    try {
+      window.print();
+    } catch (err) {
+      cleanup();
+      throw err;
+    }
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    setStatus(`Print failed: ${message}`);
+    toast(`Print failed: ${message}`);
+    const node = document.getElementById("print-root");
+    if (node) node.remove();
+  } finally {
+    hideBusy();
+    printInProgress = false;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1563,6 +1627,10 @@ const OCR_LINE_HEIGHT_FACTOR = 1.3;
  * would make every search hit count twice.
  */
 const OCR_NATIVE_TEXT_MIN = 20;
+/** Must match the main-process run-ocr page cap (src/main.js MAX_OCR_PAGES). */
+const MAX_OCR_PAGES = 500;
+/** Pages rasterised and OCR'd per runOCR call; bounds the PNG bytes held at once. */
+const OCR_CHUNK_PAGES = 100;
 
 /** Pulls the drawable lines (text plus box) out of tesseract's block tree. */
 function ocrTextLines(blocks) {
@@ -1620,47 +1688,94 @@ async function runDocumentOcr() {
     return;
   }
 
+  const total = state.pdfDoc.numPages;
+  if (total > MAX_OCR_PAGES) {
+    const proceed = await showChoiceModal({
+      title: "Make searchable?",
+      message: `This document has ${total} pages. OCRing all of them may take a while.`,
+      options: [],
+      confirmLabel: "Continue",
+    });
+    if (!proceed) return;
+  }
+
   const token = state.loadToken;
   showBusy("Preparing pages for OCR…");
   try {
     const source = await getWorkingBytes();
     const doc = await pdfjsLib.getDocument({ data: source.slice() }).promise;
-    const images = [];
-    const viewports = new Map();
+    const langs = ocrSelectedLangs();
+    const langLabel = langs
+      .map((lang) => (lang === "ben" ? "Bengali" : lang === "eng" ? "English" : lang))
+      .join(" + ");
+    const runs = [];
+    let characters = 0;
     let alreadyTextual = 0;
+    let imageCount = 0;
     try {
-      for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
-        setBusyText(`Rasterising page ${pageNumber} of ${doc.numPages}…`);
-        const page = await doc.getPage(pageNumber);
+      for (let chunkStart = 1; chunkStart <= doc.numPages; chunkStart += OCR_CHUNK_PAGES) {
+        const chunkEnd = Math.min(chunkStart + OCR_CHUNK_PAGES - 1, doc.numPages);
+        const images = [];
+        const viewports = new Map();
+        for (let pageNumber = chunkStart; pageNumber <= chunkEnd; pageNumber += 1) {
+          setBusyText(`Rasterising page ${pageNumber} of ${doc.numPages}…`);
+          const page = await doc.getPage(pageNumber);
 
-        // Pages that already carry a text layer are skipped: OCRing them
-        // would stack a second copy of the same words and double every hit.
-        const content = await page.getTextContent();
-        const native = content.items
-          .map((item) => (item && item.str) || "")
-          .join("")
-          .replace(/\s+/g, "");
-        if (native.length >= OCR_NATIVE_TEXT_MIN) {
-          alreadyTextual += 1;
+          // Pages that already carry a text layer are skipped: OCRing them
+          // would stack a second copy of the same words and double every hit.
+          const content = await page.getTextContent();
+          const native = content.items
+            .map((item) => (item && item.str) || "")
+            .join("")
+            .replace(/\s+/g, "");
+          if (native.length >= OCR_NATIVE_TEXT_MIN) {
+            alreadyTextual += 1;
+            page.cleanup();
+            continue;
+          }
+
+          const viewport = page.getViewport({ scale: OCR_RENDER_SCALE });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("This page could not be rasterised.");
+          context.fillStyle = "#ffffff";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: context, viewport }).promise;
+          images.push({
+            page: pageNumber,
+            bytes: await canvasToPngBytes(canvas),
+          });
+          viewports.set(pageNumber, viewport);
           page.cleanup();
-          continue;
         }
-
-        const viewport = page.getViewport({ scale: OCR_RENDER_SCALE });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.ceil(viewport.width));
-        canvas.height = Math.max(1, Math.ceil(viewport.height));
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("This page could not be rasterised.");
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: context, viewport }).promise;
-        images.push({
-          page: pageNumber,
-          bytes: await canvasToPngBytes(canvas),
-        });
-        viewports.set(pageNumber, viewport);
-        page.cleanup();
+        if (!images.length) continue;
+        imageCount += images.length;
+        setBusyText(`Recognising text (${langLabel})…`);
+        const results = await api.runOCR(images, { langs });
+        if (token !== state.loadToken) return;
+        for (const result of Array.isArray(results) ? results : []) {
+          const viewport = viewports.get(result.page);
+          if (!viewport) continue;
+          characters += (result.ocrText || "").length;
+          for (const line of ocrTextLines(result.blocks)) {
+            const [x0, y0, x1, y1] = line.box;
+            const width = (x1 - x0) / OCR_RENDER_SCALE;
+            const height = (y1 - y0) / OCR_RENDER_SCALE;
+            const size = height / OCR_LINE_HEIGHT_FACTOR;
+            if (!(size > 0) || !(width > 0)) continue;
+            const [px, top] = viewport.convertToPdfPoint(x0, y0);
+            runs.push({
+              page: result.page - 1,
+              x: px,
+              y: top - size * 0.78,
+              size,
+              width,
+              text: line.text,
+            });
+          }
+        }
       }
     } finally {
       await doc.destroy();
@@ -1668,7 +1783,7 @@ async function runDocumentOcr() {
 
     if (token !== state.loadToken) return;
 
-    if (!images.length) {
+    if (!imageCount) {
       const message =
         alreadyTextual > 0
           ? "OCR not needed — every page already has selectable text"
@@ -1680,38 +1795,6 @@ async function runDocumentOcr() {
           : "No pages were available for OCR."
       );
       return;
-    }
-
-    const langs = ocrSelectedLangs();
-    const langLabel = langs
-      .map((lang) => (lang === "ben" ? "Bengali" : lang === "eng" ? "English" : lang))
-      .join(" + ");
-    setBusyText(`Recognising text (${langLabel})…`);
-    const results = await api.runOCR(images, { langs });
-    if (token !== state.loadToken) return;
-
-    const runs = [];
-    let characters = 0;
-    for (const result of Array.isArray(results) ? results : []) {
-      const viewport = viewports.get(result.page);
-      if (!viewport) continue;
-      characters += (result.ocrText || "").length;
-      for (const line of ocrTextLines(result.blocks)) {
-        const [x0, y0, x1, y1] = line.box;
-        const width = (x1 - x0) / OCR_RENDER_SCALE;
-        const height = (y1 - y0) / OCR_RENDER_SCALE;
-        const size = height / OCR_LINE_HEIGHT_FACTOR;
-        if (!(size > 0) || !(width > 0)) continue;
-        const [px, top] = viewport.convertToPdfPoint(x0, y0);
-        runs.push({
-          page: result.page - 1,
-          x: px,
-          y: top - size * 0.78,
-          size,
-          width,
-          text: line.text,
-        });
-      }
     }
 
     if (!runs.length) {
@@ -2215,19 +2298,25 @@ async function exportAllPagesImages() {
 
   showBusy("Exporting pages…");
   try {
-    const images = [];
-    for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
-      if (el.loadingText) {
-        el.loadingText.textContent = `Rendering page ${pageNumber} of ${total}…`;
+    let count = 0;
+    for (let chunkStart = 1; chunkStart <= total; chunkStart += EXPORT_CHUNK_PAGES) {
+      const chunkEnd = Math.min(chunkStart + EXPORT_CHUNK_PAGES - 1, total);
+      const images = [];
+      for (let pageNumber = chunkStart; pageNumber <= chunkEnd; pageNumber += 1) {
+        if (el.loadingText) {
+          el.loadingText.textContent = `Rendering page ${pageNumber} of ${total}…`;
+        }
+        const canvas = await renderPageToCanvas(pageNumber, 2);
+        images.push({
+          name: `${baseName()}-page-${String(pageNumber).padStart(3, "0")}.png`,
+          bytes: await canvasToPngBytes(canvas),
+        });
       }
-      const canvas = await renderPageToCanvas(pageNumber, 2);
-      images.push({
-        name: `${baseName()}-page-${String(pageNumber).padStart(3, "0")}.png`,
-        bytes: await canvasToPngBytes(canvas),
-      });
+      // Write each chunk before rendering the next one, so only one chunk of
+      // PNG bytes is held in memory at a time.
+      const saved = await api.saveImages(folderResult.folder, images);
+      count += saved && saved.files ? saved.files.length : images.length;
     }
-    const saved = await api.saveImages(folderResult.folder, images);
-    const count = saved && saved.files ? saved.files.length : images.length;
     setStatus(`Exported ${count} page(s) to ${folderResult.folder}`);
     toast(`Exported ${count} page image(s)`);
   } catch (err) {
@@ -4685,8 +4774,7 @@ function on(id, eventName, handler) {
 }
 
 function bindUi() {
-  el.viewerContainer = $("viewerContainer");
-  el.emptyState = $("empty-state");
+  el.viewerContainer = $("viewerContainer");  el.emptyState = $("empty-state");
   el.filePicker = $("file-picker");
   el.imagePicker = $("image-picker");
   el.fileName = $("file-name");
@@ -4715,6 +4803,7 @@ function bindUi() {
   el.updateAction = $("update-action");
   el.updateLater = $("update-later");
   el.updateClose = $("update-close");
+  el.btnTheme = $("btn-theme");
 
   el.btnOpen = $("btn-open");
   el.btnSave = $("btn-save");
@@ -5343,6 +5432,10 @@ async function toggleShellIntegration() {
 
 async function init() {
   bindUi();
+  // The pre-paint script already set <html data-theme>; this re-applies it to
+  // the live document, keeps the toggle button in sync and persists changes.
+  applyInitialTheme(document);
+  on("btn-theme", "click", () => toggleTheme(document));
   initSidebarVisibility();
   initViewer();
   initSignaturePad();

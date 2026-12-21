@@ -10,6 +10,7 @@ const {
   SHELL_VERBS,
   buildPlan,
   buildCommand,
+  buildRegFile,
   buildLegacyCleanupPlan,
   removeLegacyIntegration,
   LEGACY_VERB_IDS,
@@ -206,32 +207,58 @@ describe("buildPlan", () => {
 });
 
 describe("applyPlan", () => {
-  test("writes values and command keys with reg add", () => {
+  test("imports the whole plan in one reg.exe call", () => {
+    const { existsSync } = require("fs");
     const execFileSync = jest.fn();
     const ops = plan({ packaged: true });
     applyPlan(ops, { execFileSync });
 
-    expect(execFileSync).toHaveBeenCalledTimes(ops.length);
+    expect(execFileSync).toHaveBeenCalledTimes(1);
     const first = execFileSync.mock.calls[0];
     expect(first[0]).toBe(REG_EXE);
-    expect(first[1][0]).toBe("add");
-    expect(first[1]).toContain("/f");
+    expect(first[1][0]).toBe("import");
+    expect(first[1][1]).toMatch(/\.reg$/);
     expect(first[2]).toEqual(
       expect.objectContaining({ windowsHide: true, stdio: "ignore" })
     );
+    // The temporary .reg file is removed after the import.
+    expect(existsSync(first[1][1])).toBe(false);
   });
 
-  test("uses /ve for the default value of command keys", () => {
-    const execFileSync = jest.fn();
+  test("buildRegFile writes every value and escaped command line", () => {
     const ops = plan({ packaged: true });
-    applyPlan(ops, { execFileSync });
+    const text = buildRegFile(ops);
+    expect(text.startsWith("Windows Registry Editor Version 5.00\r\n")).toBe(true);
+    expect(text).toContain("[HKCU\\Software\\Classes\\SystemFileAssociations\\.png\\shell\\PuthiBook.Convert]");
+    expect(text).toContain("[HKCU\\Software\\Classes\\*\\shell\\PuthiBook.Combine]");
+    expect(text).toContain("\"MUIVerb\"=\"Convert to PuthiBook PDF\"");
+    expect(text).toContain("\"MultiSelectModel\"=\"Player\"");
+    expect(text).toContain("\"Extended\"=\"\"");
+    expect(text).toContain("@=\"");
+    expect(text).toContain("--convert-images");
+    expect(text).toContain("[HKCU\\Software\\Classes\\PuthiBook.Integration]");
+    expect(text).toContain("\"Version\"=\"" + PLAN_VERSION + "\"");
+  });
 
-    const commandCall = execFileSync.mock.calls.find(([, args]) =>
-      args[1].endsWith("\\command")
+  test("buildRegFile escapes backslashes and quotes in data", () => {
+    const text = buildRegFile([
+      { key: "HKCU\\Software\\Classes\\Test", name: "Icon", data: "\"C:\\App\\x.exe\",0" },
+    ]);
+    expect(text).toContain("\"Icon\"=\"\\\"C:\\\\App\\\\x.exe\\\",0\"");
+  });
+
+  test("removes the temporary .reg file when the import fails", () => {
+    const { existsSync } = require("fs");
+    let regFile = null;
+    const execFileSync = jest.fn((command, args) => {
+      regFile = args[1];
+      throw new Error("import failed");
+    });
+    expect(() => applyPlan(plan({ packaged: true }), { execFileSync })).toThrow(
+      /import failed/
     );
-    expect(commandCall[1]).toContain("/ve");
-    expect(commandCall[1]).toContain("/d");
-    expect(commandCall[1].join(" ")).toContain(`"${EXE}" --convert-images "%1"`);
+    expect(regFile).toBeTruthy();
+    expect(existsSync(regFile)).toBe(false);
   });
 
   test("requires an executor", () => {
@@ -264,16 +291,32 @@ describe("removePlan", () => {
 });
 
 describe("planMatches", () => {
-  /** Fakes `reg query <key> [/ve | /v name]` from a plan's registered values. */
+  /** Fakes `reg query <root> /s` (via the UTF-8 cmd wrapper) from plan ops. */
   function registryReader(ops) {
     return jest.fn((command, args) => {
-      const key = args[1];
-      const named = args.includes("/v");
-      const name = named ? args[3] : "";
-      const op = ops.find((item) => item.key === key && item.name === name);
-      if (!op) throw new Error("unable to find the specified registry key");
-      const label = name ? `    ${name}    REG_SZ    ${op.data}` : `    (Default)    REG_SZ    ${op.data}`;
-      return `HKEY_CURRENT_USER\n${label}\n`;
+      expect(command).toBe("cmd.exe");
+      expect(args[0]).toBe("/d");
+      expect(args[1]).toBe("/c");
+      const match = /^chcp 65001>nul & reg\.exe query (.+) \/s$/.exec(args[2]);
+      expect(match).toBeTruthy();
+      const root = match[1].toLowerCase();
+      const under = ops.filter((op) => {
+        const key = op.key.toLowerCase();
+        return key === root || key.startsWith(`${root}\\`);
+      });
+      if (!under.length) throw new Error("unable to find the specified registry key");
+      const blocks = new Map();
+      for (const op of under) {
+        const outKey = op.key.replace(/^HKCU\\/i, "HKEY_CURRENT_USER\\");
+        if (!blocks.has(outKey)) blocks.set(outKey, []);
+        const label = op.name
+          ? `    ${op.name}    REG_SZ    ${op.data}`
+          : `    (Default)    REG_SZ    ${op.data}`;
+        blocks.get(outKey).push(label);
+      }
+      return [...blocks.entries()]
+        .map(([key, lines]) => [key, ...lines].join("\n"))
+        .join("\n\n");
     });
   }
 
@@ -281,10 +324,8 @@ describe("planMatches", () => {
     const ops = plan({ packaged: true });
     const execFileSync = registryReader(ops);
     expect(planMatches(ops, { execFileSync })).toBe(true);
-    // one version query + one per command key
-    expect(execFileSync.mock.calls.length).toBe(
-      1 + ops.filter((op) => op.name === "").length
-    );
+    // One recursive query per root: SystemFileAssociations, `*`, and the marker.
+    expect(execFileSync.mock.calls.length).toBe(3);
   });
 
   test("repairs when the verb set changed (version marker mismatch)", () => {
@@ -299,10 +340,11 @@ describe("planMatches", () => {
   test("repairs a stale path left behind after the app moved", () => {
     const ops = plan({ packaged: true });
     const execFileSync = jest.fn((command, args) => {
-      if (args.includes("Version")) {
-        return `HKEY_CURRENT_USER\n    Version    REG_SZ    ${PLAN_VERSION}\n`;
+      const root = args[2].toLowerCase();
+      if (root.endsWith("puthibook.integration")) {
+        return `HKEY_CURRENT_USER\\Software\\Classes\\PuthiBook.Integration\n    Version    REG_SZ    ${PLAN_VERSION}\n`;
       }
-      return "HKEY_CURRENT_USER\n    (Default)    REG_SZ    \"D:\\Old\\PuthiFlow.exe\" --convert-images \"%1\"\n";
+      return "HKEY_CURRENT_USER\\Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiBook.Open\\command\n    (Default)    REG_SZ    \"D:\\Old\\PuthiFlow.exe\" --open \"%1\"\n";
     });
     expect(planMatches(ops, { execFileSync })).toBe(false);
   });

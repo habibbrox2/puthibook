@@ -8,7 +8,7 @@ platform asset families:
   - assets/brand/puthibook/png/puthibook-mark-{16..512}.png   transparent symbol
   - assets/brand/puthibook/png/puthibook-icon-{16..512}.png   square app icon
   - assets/brand/puthibook/puthibook.ico                      multi-resolution ICO
-  - puthiflow-android/android/app/src/main/res/mipmap-*/ic_launcher*.png
+  - android/android/app/src/main/res/mipmap-*/ic_launcher*.png
       legacy launcher (square icon) + adaptive foreground/background layers
 
 Every raster is validated (exact size, non-blank alpha, symbol present inside
@@ -33,7 +33,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BRAND_DIR = PROJECT_ROOT / "assets" / "brand" / "puthibook"
 PNG_DIR = BRAND_DIR / "png"
 ICO_OUTPUT = BRAND_DIR / "puthibook.ico"
-ANDROID_RES = PROJECT_ROOT / "puthiflow-android" / "android" / "app" / "src" / "main" / "res"
+ANDROID_RES = PROJECT_ROOT / "android" / "android" / "app" / "src" / "main" / "res"
 
 MARK_SVG = BRAND_DIR / "puthibook-mark.svg"
 ICON_SVG = BRAND_DIR / "puthibook-icon.svg"

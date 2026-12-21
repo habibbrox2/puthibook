@@ -5,12 +5,12 @@ on:
   push:
     branches: [main, clean-main]
     paths:
-      - 'puthiflow-android/**'
+      - 'android/**'
       - '.github/workflows/android-build.yml'
   pull_request:
     branches: [main, clean-main]
     paths:
-      - 'puthiflow-android/**'
+      - 'android/**'
       - '.github/workflows/android-build.yml'
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: puthiflow-android/android
+        working-directory: android/android
 
     steps:
       - name: Checkout
@@ -49,7 +49,7 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: puthiflow-android -> target
+          workspaces: android -> target
           key: android-build
 
       - name: Install cargo-ndk and Android NDK
@@ -64,5 +64,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: puthibook-android-debug-apk
-          path: puthiflow-android/android/app/build/outputs/apk/debug/*.apk
+          path: android/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

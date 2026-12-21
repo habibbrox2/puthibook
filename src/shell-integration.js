@@ -14,6 +14,19 @@
  */
 
 const REG_EXE = "reg.exe";
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+/** Registry paths in `.reg` files use the short hive names; `reg query` prints long ones. */
+function normalizeKey(key) {
+  return String(key)
+    .replace(/^HKEY_CURRENT_USER/i, "HKCU")
+    .replace(/^HKEY_LOCAL_MACHINE/i, "HKLM")
+    .replace(/^HKEY_CLASSES_ROOT/i, "HKCR")
+    .replace(/^HKEY_USERS/i, "HKU")
+    .toLowerCase();
+}
 
 /**
  * Bumped whenever the verb set changes (labels, icons, hidden verbs). At every
@@ -56,8 +69,6 @@ const SHELL_VERBS = [
     extended: true,
   },
 ];
-
-const REG_SZ = "REG_SZ";
 
 function isSupported() {
   return process.platform === "win32";
@@ -166,17 +177,6 @@ function planRoots(plan) {
     .sort();
 }
 
-function addArgs(op) {
-  const args = ["add", op.key];
-  if (op.name === "") {
-    args.push("/ve");
-  } else {
-    args.push("/v", op.name);
-  }
-  args.push("/t", REG_SZ, "/d", op.data, "/f");
-  return args;
-}
-
 function runReg(execFileSync, args) {
   return execFileSync(REG_EXE, args, {
     windowsHide: true,
@@ -185,16 +185,80 @@ function runReg(execFileSync, args) {
   });
 }
 
+/** Escapes a value for a `.reg` file string literal. */
+function escapeRegString(value) {
+  return `"${String(value).replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
+}
+
 /**
- * Applies a plan. `execFileSync` is injected so tests can assert the exact
- * argument list without touching the real registry.
+ * Pure: renders a plan as a `.reg` file body, so one `reg.exe import`
+ * creates or repairs every key instead of one `reg.exe add` per value.
+ */
+function buildRegFile(plan) {
+  const lines = ["Windows Registry Editor Version 5.00", ""];
+  const byKey = new Map();
+  for (const op of plan) {
+    if (!byKey.has(op.key)) byKey.set(op.key, []);
+    byKey.get(op.key).push(op);
+  }
+  for (const [key, ops] of byKey) {
+    lines.push(`[${key}]`);
+    for (const op of ops) {
+      const name = op.name === "" ? "@" : escapeRegString(op.name);
+      lines.push(`${name}=${escapeRegString(op.data)}`);
+    }
+    lines.push("");
+  }
+  return lines.join("\r\n");
+}
+
+/** Registry roots are internal constants; refuse anything cmd.exe could interpret. */
+const SAFE_QUERY_ROOT = /^HKCU\\Software\\Classes\\[A-Za-z0-9._*\\-]+$/;
+
+/**
+ * Runs `reg.exe query <root> /s` with the console switched to UTF-8 first.
+ * `reg.exe` writes redirected stdout in the active code page, so without
+ * `chcp 65001` a label like "PuthiBook…" or a non-ASCII executable path would
+ * never compare equal to the expected plan data.
+ */
+function queryRegistryRoot(execFileSync, root) {
+  if (!SAFE_QUERY_ROOT.test(root)) {
+    throw new Error(`Unsupported registry root: ${root}`);
+  }
+  const line = `chcp 65001>nul & reg.exe query ${root} /s`;
+  return execFileSync("cmd.exe", ["/d", "/c", line], {
+    windowsHide: true,
+    encoding: "utf8",
+    timeout: 15000,
+  });
+}
+
+/**
+ * Applies a plan with a single `reg.exe import` call. `execFileSync` is
+ * injected so tests can assert the exact argument list without touching the
+ * real registry.
  */
 function applyPlan(plan, { execFileSync }) {
   if (typeof execFileSync !== "function") {
     throw new Error("execFileSync is required.");
   }
-  for (const op of plan) {
-    runReg(execFileSync, addArgs(op));
+  const file = path.join(
+    os.tmpdir(),
+    `puthibook-shell-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.reg`
+  );
+  try {
+    const body = Buffer.concat([
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from(buildRegFile(plan), "utf16le"),
+    ]);
+    fs.writeFileSync(file, body);
+    runReg(execFileSync, ["import", file]);
+  } finally {
+    try {
+      fs.unlinkSync(file);
+    } catch (_) {
+      /* temp file never created or already gone */
+    }
   }
   return true;
 }
@@ -215,41 +279,75 @@ function removePlan(plan, { execFileSync }) {
 }
 
 /**
- * Reads the integration back from the registry.
+ * Reads the integration back from the registry using a few recursive
+ * `reg.exe query <root> /s` calls instead of one process per value.
  *
  * Two things are checked: the `PuthiBook.Integration\Version` marker (so a
  * renamed label or a new verb gets repaired on the next launch) and every
- * registered command line (so a moved or reinstalled executable gets repaired
- * too). This reports the true state of the feature, not just "some keys exist".
+ * registered value and command line (so a moved or reinstalled executable gets
+ * repaired too). This reports the true state of the feature, not just "some
+ * keys exist".
  */
 function planMatches(plan, { execFileSync }) {
+  if (typeof execFileSync !== "function") return false;
   const version = plan.find(
     (op) => op.key.endsWith("\\PuthiBook.Integration") && op.name === "Version"
   );
   if (!version) return false;
 
-  const checks = [
-    { key: version.key, name: version.name, data: version.data, named: true },
-    ...plan
-      .filter((op) => op.name === "")
-      .map((op) => ({ key: op.key, name: op.name, data: op.data, named: false })),
-  ];
-  if (checks.length < 2) return false;
-
-  return checks.every((op) => {
-    try {
-      const args = ["query", op.key];
-      if (op.named) args.push("/v", op.name);
-      else args.push("/ve");
-      const output = execFileSync(REG_EXE, args, {
-        windowsHide: true,
-        encoding: "utf8",
-        timeout: 15000,
-      });
-      return typeof output === "string" && output.includes(op.data);
-    } catch (_) {
-      return false;
+  // Parse `reg query` output into key -> (value name -> data).
+  const registry = new Map();
+  const parse = (output) => {
+    if (typeof output !== "string") return;
+    let current = null;
+    for (const rawLine of output.split(/\r?\n/)) {
+      if (!rawLine.trim()) continue;
+      if (/^HKEY_/i.test(rawLine)) {
+        const key = normalizeKey(rawLine.trim());
+        current = registry.get(key);
+        if (!current) {
+          current = new Map();
+          registry.set(key, current);
+        }
+        continue;
+      }
+      if (!current) continue;
+      const match = /^\s{4}(.+?)\s{4}(REG_[A-Z_]+)(?:\s{4}(.*))?$/.exec(rawLine);
+      if (!match) continue;
+      const rawName = match[1].trim();
+      const name = rawName.toLowerCase() === "(default)" ? "" : rawName.toLowerCase();
+      current.set(name, match[3] === undefined ? "" : match[3].replace(/\s+$/, ""));
     }
+  };
+
+  // Group checks under as few recursive roots as possible.
+  const classes = "hkcu\\software\\classes\\";
+  const sfaRoot = "HKCU\\Software\\Classes\\SystemFileAssociations";
+  const roots = new Map();
+  const addRoot = (root) => {
+    const key = normalizeKey(root);
+    if (!roots.has(key)) roots.set(key, root);
+  };
+  for (const op of plan) {
+    const key = normalizeKey(op.key);
+    if (key.startsWith(`${classes}systemfileassociations\\`)) addRoot(sfaRoot);
+    else if (key.startsWith(`${classes}*`)) addRoot("HKCU\\Software\\Classes\\*");
+    else addRoot(op.key.replace(/\\command$/i, ""));
+  }
+
+  for (const root of roots.values()) {
+    try {
+      const output = queryRegistryRoot(execFileSync, root);
+      parse(output);
+    } catch (_) {
+      /* missing root: its values stay absent and fail the check below */
+    }
+  }
+
+  return plan.every((op) => {
+    const values = registry.get(normalizeKey(op.key));
+    if (!values) return false;
+    return values.get(op.name.toLowerCase()) === op.data;
   });
 }
 
@@ -305,6 +403,7 @@ module.exports = {
   LEGACY_MARKER_KEY,
   buildPlan,
   buildCommand,
+  buildRegFile,
   buildLegacyCleanupPlan,
   removeLegacyIntegration,
   applyPlan,

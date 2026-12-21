@@ -70,7 +70,7 @@ describe("PuthiBook raster families", () => {
     const res = path.join(
       __dirname,
       "..",
-      "puthiflow-android",
+      "android",
       "android",
       "app",
       "src",
