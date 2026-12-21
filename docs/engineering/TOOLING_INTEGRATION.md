@@ -42,7 +42,7 @@ Playwright writes its report to `test-results/playwright-report` and the passing
 `tests/e2e/app.smoke.spec.js`:
 
 1. Launches the real main process (`src/main.js`) with Electron.
-2. Asserts the window title is PuthiFlow.
+2. Asserts the window title is PuthiBook.
 3. Runs axe-core with the `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` tags and fails on `critical`/`serious` violations.
 4. Opens the bundled sample PDF through the empty-state button.
 5. Asserts the file name and a rendered pdf.js page canvas.

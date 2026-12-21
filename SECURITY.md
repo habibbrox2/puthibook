@@ -8,7 +8,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in PuthiFlow, please report it responsibly.
+If you discover a security vulnerability in PuthiBook, please report it responsibly.
 
 **Do not open a public issue for security vulnerabilities.**
 
@@ -24,7 +24,7 @@ We will acknowledge receipt within 48 hours and provide a timeline for a fix.
 
 ## Security Practices
 
-PuthiFlow follows Electron security best practices:
+PuthiBook follows Electron security best practices:
 
 - `contextIsolation: true` enabled
 - `nodeIntegration: false` in renderer

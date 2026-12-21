@@ -18,11 +18,11 @@ Secondary audiences: Developers integrating PDF viewing/editing, and organizatio
 
 ## Product Purpose
 
-PuthiFlow is a secure, lightweight PDF reader and editor for Windows that enables users to view, annotate, fill forms, OCR scanned documents, and perform structural edits (merge, insert, replace, delete, rotate pages). It serves as a tool for managing PDF documents without leaving the native desktop environment.
+PuthiBook is a secure, lightweight PDF reader and editor for Windows that enables users to view, annotate, fill forms, OCR scanned documents, and perform structural edits (merge, insert, replace, delete, rotate pages). It serves as a tool for managing PDF documents without leaving the native desktop environment.
 
 ## Positioning
 
-A lightweight, secure PDF viewer/editor that balances comprehensive editing features with performance and safety. Unlike heavyweight PDF suites, PuthiFlow focuses on essential PDF operations with a clean interface, native Windows integration, and sandboxed execution. It differentiates from browser-based PDF tools by operating entirely offline on the user's machine.
+A lightweight, secure PDF viewer/editor that balances comprehensive editing features with performance and safety. Unlike heavyweight PDF suites, PuthiBook focuses on essential PDF operations with a clean interface, native Windows integration, and sandboxed execution. It differentiates from browser-based PDF tools by operating entirely offline on the user's machine.
 
 ## Operating Context
 
@@ -59,7 +59,7 @@ A lightweight, secure PDF viewer/editor that balances comprehensive editing feat
 
 ## Brand Commitments
 
-- Product name: PuthiFlow
+- Product name: PuthiBook
 - Secure by design - no external cloud transmission without user action
 - Lightweight footprint - fast startup, reasonable memory usage
 - Native Windows look and feel

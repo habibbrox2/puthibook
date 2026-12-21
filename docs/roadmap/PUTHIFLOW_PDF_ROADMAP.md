@@ -1,4 +1,4 @@
-# PuthiFlow PDF Roadmap
+# PuthiBook PDF Roadmap
 
 ## Milestone Structure
 
@@ -311,8 +311,8 @@
 
 **Acceptance criteria**:
 - `npm ci` clean install + `npm test` → 238+ new tests passing
-- `npm run make` → `dist/PuthiFlow-win32-x64/PuthiFlow.exe` produced
-- `npm run dist` → `installer/PuthiFlow-Setup-1.0.0.exe` produced
+- `npm run make` → `dist/PuthiBook-win32-x64/PuthiBook.exe` produced
+- `npm run dist` → `installer/PuthiBook-Setup-1.0.0.exe` produced
 - Installer NSIS uninstall removes all shell verbs + command subkeys
 - Visual smoke: splash → open PDF → annotate → save → reopen → all content present
 - Dark theme toggle → persists across sessions (localStorage or userPreferences)
@@ -355,7 +355,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8
 
 ## Implementation Order
 
-The following implementation order follows the M0–M8 milestone chain, specifying the sequence and dependencies for transforming PuthiFlow into an Adobe Acrobat-inspired PDF Productivity Suite. Each phase builds upon the previous, with gate criteria before proceeding to the next milestone.
+The following implementation order follows the M0–M8 milestone chain, specifying the sequence and dependencies for transforming PuthiBook into an Adobe Acrobat-inspired PDF Productivity Suite. Each phase builds upon the previous, with gate criteria before proceeding to the next milestone.
 
 ### Phase 1: Viewer/Editor Mode Foundation (M1)
 - **UI Separation**: Implement mode controller toggling between `"view"` and `"editor"` mode
@@ -393,7 +393,7 @@ The following implementation order follows the M0–M8 milestone chain, specifyi
 - **Deliverable**: Form field UI + filling; signature placement; OCR button + worker; searchable PDF verification
 
 ### Phase 6: Windows Build & End-to-End Testing (M8)
-- **Windows Packaging**: `npm run make` → `dist/PuthiFlow-win32-x64/PuthiFlow.exe`; `npm run dist` → `installer/PuthiFlow-Setup-1.0.0.exe`
+- **Windows Packaging**: `npm run make` → `dist/PuthiBook-win32-x64/PuthiBook.exe`; `npm run dist` → `installer/PuthiBook-Setup-1.0.0.exe`
 - **NSIS Uninstall**: Removes all 28 verb roots + 27 command subkeys; version marker 3 auto-repair on new launch
 - **Visual Smoke Tests**: Splash screen → open PDF → zoom → annotate → save → reopen → all content present; dark theme toggle persistence; brand marks (favicon, logo) correctly extracted from installer
 - **E2E 49-Check Validation**: All packaged E2E checks passing (splash, navigation, annotations, structural ops, image/export, theme, installer, workflows)

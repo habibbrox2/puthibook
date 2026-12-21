@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help us improve PuthiFlow
+about: Create a report to help us improve PuthiBook
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -26,7 +26,7 @@ If applicable, add screenshots to help explain your problem.
 
 ## Environment
 - OS: [e.g. Windows 11]
-- PuthiFlow Version: [e.g. 1.0.0]
+- PuthiBook Version: [e.g. 1.0.0]
 - Node.js Version: [e.g. 24.x]
 
 ## Additional Context

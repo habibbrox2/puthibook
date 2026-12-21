@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="../assets/brand/puthiflow-banner.svg" alt="PuthiFlow banner" width="720">
+  <img src="../assets/brand/puthiflow-banner.svg" alt="PuthiBook banner" width="720">
 </p>
 
-<h1 align="center">PuthiFlow for Android</h1>
+<h1 align="center">PuthiBook for Android</h1>
 
 <p align="center">
-  <b>Your Documents. Your Flow.</b><br>
-  An Android native open-source PDF reader and editor written in Rust, built on the same engine as the <a href="../README.md">PuthiFlow desktop app</a>, with a Kotlin/Jetpack Compose UI.<br>
+  <b>Read. Create. Organize.</b><br>
+  An Android native open-source PDF reader and editor written in Rust, built on the same engine as the <a href="../README.md">PuthiBook desktop app</a>, with a Kotlin/Jetpack Compose UI.<br>
   Built on the PdfCraft engine; many credits to the original maintainers, <a href="https://github.com/storytold">storytold</a>, and the <a href="https://github.com/storytold/pdfcraft">PdfCraft</a> project.
 </p>
 
 <p align="center">
-  <a href="https://github.com/habibbrox2/puthiflow/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/habibbrox2/puthiflow"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
+  <a href="https://github.com/habibbrox2/puthibook/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/habibbrox2/puthibook"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
   <br><sub>Each release has two APKs: the plain one for most phones, the <code>-armeabi-v7a</code> one for 32-bit ARM phones.</sub>
 </p>
 
@@ -43,9 +43,9 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/viewer.png" alt="The PuthiFlow Showcase open on its cover: a deep blue and orange gradient with the title Showcase and 'A tour of the page, glyph by glyph.', the page pill at 1, the top bar with back, the Read aloud switch, Find, Share and More, and the quick toolbar: Edit PDF, Comment, Highlight, Draw, Fill & Sign, Export PDF and More tools" width="250">
+  <img src="docs/images/viewer.png" alt="The PuthiBook Showcase open on its cover: a deep blue and orange gradient with the title Showcase and 'A tour of the page, glyph by glyph.', the page pill at 1, the top bar with back, the Read aloud switch, Find, Share and More, and the quick toolbar: Edit PDF, Comment, Highlight, Draw, Fill & Sign, Export PDF and More tools" width="250">
   <br>
-  <sub>The PuthiFlow Showcase, a 13-page specimen PDF, open on its cover.</sub>
+  <sub>The PuthiBook Showcase, a 13-page specimen PDF, open on its cover.</sub>
 </p>
 
 <br>
@@ -92,7 +92,7 @@
 
 <table align="center">
 <tr>
-<td align="center"><img src="docs/images/comment-panel.png" alt="The Review and Markup page with a sticky note selected and ringed in blue, and the comment panel below it: 3 of 17 with arrows, a thread of two comments by PuthiFlow Reviewer and Layout Editor, and a Reply box" width="250"></td>
+<td align="center"><img src="docs/images/comment-panel.png" alt="The Review and Markup page with a sticky note selected and ringed in blue, and the comment panel below it: 3 of 17 with arrows, a thread of two comments by PuthiBook Reviewer and Layout Editor, and a Reply box" width="250"></td>
 <td align="center"><img src="docs/images/comment-list.png" alt="The full-screen comment list titled 17 comment threads, grouped by page: notes, a highlighted phrase with its comment, a threaded note with a reply and a text box, each with Reply" width="250"></td>
 </tr>
 <tr>
@@ -200,7 +200,7 @@
 
 ## Planned features
 
-PuthiFlow for Android is in beta.
+PuthiBook for Android is in beta.
 
 | Area | Status |
 |---|---|
@@ -219,7 +219,7 @@ PuthiFlow for Android is in beta.
 | A mouse and a keyboard: the wheel scrolls and zooms, a drag selects text, shortcuts; zoom buttons on DeX and Chromebooks | ✅ · a tablet layout ⬜ |
 | Extra Features in Preferences, off until you turn them on: the status bar in documents, the number of search results, two pages on phones, Document properties in the menu | ✅ |
 | Translations: all of the app's text is ready to translate ([how](#translating)) | ✅ · Spanish, German, French, Italian, Brazilian Portuguese, Arabic and Slovak ✅ · other languages ⬜ |
-| AI assistant, cloud storage, sharing for review | 🚫 PuthiFlow is a local app |
+| AI assistant, cloud storage, sharing for review | 🚫 PuthiBook is a local app |
 
 <sub>✅ works today · 🚧 in progress · ⬜ not started · 🚫 not planned</sub>
 
@@ -252,7 +252,7 @@ Build time dependencies:
 
 ## Translating
 
-All of PuthiFlow's text is in one file:
+All of PuthiBook's text is in one file:
 [`android/app/src/main/res/values/strings.xml`](android/app/src/main/res/values/strings.xml).
 To add a language:
 
@@ -262,15 +262,15 @@ To add a language:
 * open a pull request
 
 The store listing is in `fastlane/metadata/android/en-US/`; a copy in a folder for your language (`es-ES`, `pt-BR`)
-translates it too. On Android 13 and newer, PuthiFlow's language can be set on its own under Settings ▸ Apps ▸
-PuthiFlow ▸ Language. A few messages from the PDF engine, such as some errors and the names in Undo, are English
+translates it too. On Android 13 and newer, PuthiBook's language can be set on its own under Settings ▸ Apps ▸
+PuthiBook ▸ Language. A few messages from the PDF engine, such as some errors and the names in Undo, are English
 for now.
 
 <br>
 
 ## License
 
-[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option. PuthiFlow for Android is not affiliated with Adobe;
+[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option. PuthiBook for Android is not affiliated with Adobe;
 Acrobat is a trademark of Adobe Inc.
 
 <br>

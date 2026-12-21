@@ -1,4 +1,4 @@
-# PuthiFlow Android launcher icon
+# PuthiBook Android launcher icon
 
 `puthiflow-mark-512.png` is the 512×512 transparent-background raster of the
 canonical repository mark (`assets/brand/puthiflow-mark.svg`) used by the

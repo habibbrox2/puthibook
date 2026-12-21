@@ -1,10 +1,15 @@
-# PuthiFlow Brand Guidelines (v2.0)
+# PuthiBook Brand Guidelines (v2.0)
+
+> **Superseded:** The current brand system lives in
+> `docs/branding/PUTHIBOOK_BRAND_GUIDELINES.md` with masters in
+> `assets/brand/puthibook/`. This file is kept as the historical
+> (PuthiFlow-era) reference and is still used as the installer license text.
 
 ## Brand Identity
-- **Product name**: PuthiFlow
+- **Product name**: PuthiBook
 - **Category**: PDF reader and document productivity application
-- **Tagline**: **Your Documents. Your Flow.**
-- **Brand idea**: Bengali literary heritage (পুথি — manuscript/book) expressed through a clear, modern document workflow. The name combines "Puthi" (Bengali manuscript tradition) with "Flow" (seamless document processing).
+- **Tagline**: **Read. Create. Organize.**
+- **Brand idea**: Bengali literary heritage (পুথি — manuscript/book) expressed through a clear, modern document workflow. The name combines "Puthi" (Bengali manuscript tradition) with "Book" (the document itself).
 
 ---
 
@@ -230,16 +235,16 @@ After changing `puthiflow-mark.svg`:
 ---
 
 ## Product Naming
-- PuthiFlow Reader
-- PuthiFlow Editor
-- PuthiFlow Cloud
-- PuthiFlow AI
-- PuthiFlow Workspace
+- PuthiBook Reader
+- PuthiBook Editor
+- PuthiBook Cloud
+- PuthiBook AI
+- PuthiBook Workspace
 
 ---
 
 ## Legal
-PuthiFlow is a working brand name. Trademark clearance, domain registration, and app-store namespace checks are separate tasks; no rights or registrations are implied by these assets.
+PuthiBook is a working brand name. Trademark clearance, domain registration, and app-store namespace checks are separate tasks; no rights or registrations are implied by these assets.
 
 ---
 

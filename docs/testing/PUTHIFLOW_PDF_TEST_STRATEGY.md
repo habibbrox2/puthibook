@@ -1,4 +1,4 @@
-# PuthiFlow PDF Test Strategy
+# PuthiBook PDF Test Strategy
 
 ## Test Pyramid Overview
 
@@ -173,8 +173,8 @@ Validate module interactions, pdf.js ↔ pdf-lib bridging, UI flows, and command
 #### 9. Windows Shell Verbs (M0–M8, packaging time)
 | Test | Description |
 |---|---|
-| `npm run make` produces exe | Electron-packager build → `dist/PuthiFlow-win32-x64/PuthiFlow.exe` |
-| `npm run dist` produces installer | Electron-builder → `installer/PuthiFlow-Setup-1.0.0.exe` |
+| `npm run make` produces exe | Electron-packager build → `dist/PuthiBook-win32-x64/PuthiBook.exe` |
+| `npm run dist` produces installer | Electron-builder → `installer/PuthiBook-Setup-1.0.0.exe` |
 | NSIS uninstall removes all verbs | Uninstaller → registry cleaned: 28 verb roots + 27 command subkeys |
 | Version marker 3 auto-repair | New launch → version mismatch detected → verbs re-registered |
 
@@ -379,8 +379,8 @@ Validate the IPC security contract, path authorization, and fail-closed sandbox.
 |---|---|---|
 | `npm test` | All Jest unit + integration tests | 238 tests, 12 suites |
 | `npm run lint` | ESLint check | 0 errors; 14 intentional warnings |
-| `npm run make` | Packaged build (win32 x64) | `electron-packager`; produces `dist/PuthiFlow-win32-x64/` |
-| `npm run dist` | Installer build (NSIS) | `electron-builder`; produces `installer/PuthiFlow-Setup-1.0.0.exe` |
+| `npm run make` | Packaged build (win32 x64) | `electron-packager`; produces `dist/PuthiBook-win32-x64/` |
+| `npm run dist` | Installer build (NSIS) | `electron-builder`; produces `installer/PuthiBook-Setup-1.0.0.exe` |
 | `npm ci` | Clean install | Verify lockfile reproducibility; no `package-lock.json` modifications |
 
 **Current status**: `npm test` → 238/238 passing; `npm run lint` → 0 errors; `npm run make` + `npm run dist` → builds verified (SHA-256 `68DF235D…4747`)
@@ -439,8 +439,8 @@ Validate the IPC security contract, path authorization, and fail-closed sandbox.
 **M8 complete when**:
 - [x] All regression tests passing (unit + integration + new E2E)
 - [x] `npm ci` clean install → `npm test` → 238+ tests passing
-- [x] `npm run make` → `dist/PuthiFlow-win32-x64/PuthiFlow.exe` produced
-- [x] `npm run dist` → `installer/PuthiFlow-Setup-1.0.0.exe` produced
+- [x] `npm run make` → `dist/PuthiBook-win32-x64/PuthiBook.exe` produced
+- [x] `npm run dist` → `installer/PuthiBook-Setup-1.0.0.exe` produced
 - [x] NSIS uninstall removes all 28 verb roots + 27 command subkeys
 - [x] Visual smoke tests passed (splash → open → annotate → save → reopen)
 - [x] Dark theme toggle persists across sessions

@@ -1,4 +1,4 @@
-# PuthiFlow Editor — Existing-Text Backend Evaluation (E0)
+# PuthiBook Editor — Existing-Text Backend Evaluation (E0)
 
 > Status: E0 research only — **not an approval to adopt anything.**
 > Date: 2026-12-10 · Roadmap: `docs/PUTHIFLOW_REMEDIATION_AND_EDITOR_ROADMAP.md` §5.4, §9 (E3/E4)
@@ -46,7 +46,7 @@ Unicode/Bangla (incl. legacy Bijoy) support?
   support (`applyRedactions` in newer bindings) — **JS/WASM binding surface
   UNVERIFIED** this session (npm registry fetch failed). Electron/WASM fit is
   plausible but unproven here.
-- Blocker: AGPL-3.0 is incompatible with distributing PuthiFlow under MIT
+- Blocker: AGPL-3.0 is incompatible with distributing PuthiBook under MIT
   unless a commercial license is bought or the product license changes.
   This is a business decision, not an engineering one.
 

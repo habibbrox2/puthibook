@@ -1,4 +1,4 @@
-# PuthiFlow PDF Architecture
+# PuthiBook PDF Architecture
 
 ## Existing Architecture
 
@@ -17,7 +17,7 @@
   - `isAllowedNavigation()` — window may only navigate to the exact entry `file:` URL; any other `file:` or `https:` is denied
   - `createPathAuthorizer()` — per-file read authorization; folder authorization only for dialog-picked export destinations
   - Navigation policy on `will-navigate` and `will-redirect` events
-- **Shell integration**: Windows Explorer verbs (Convert to PuthiFlow PDF, Combine files in PuthiFlow…, Open in PuthiFlow Shift+only); version marker 3 for auto-repair; NSIS uninstall removes all verb roots + command subkeys
+- **Shell integration**: Windows Explorer verbs (Convert to PuthiBook PDF, Combine files in PuthiBook…, Open in PuthiBook Shift+only); version marker 3 for auto-repair; NSIS uninstall removes all verb roots + command subkeys
 - **Save workflow**: `savePdf()` — either via `puthiflowApi.savePdf` (packaged) or Blob download; dirty-state tracking; saves to user-chosen path or `document.pdf`
 - **Updater**: `electron-updater` with auto-check; disabled in dev mode; packaged builds only
 - **Security config**: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`

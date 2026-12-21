@@ -128,7 +128,7 @@
   | Offline operation | ✅ (WASM bundle ~2–3 MB) |
   | Bengali Unicode shaping | ❌ (no libraqm integration in mupdf.js; conjuncts would misrender without shaping) |
 - **Cost**: Commercial license required for redistribution; Artifex pricing not publicly listed — request quote; AGPL prohibits combining with MIT-licensed product without commercial exception
-- **Redistribution**: AGPL-3.0 is **incompatible** with distributing PuthiFlow under MIT license unless (a) commercial license purchased from Artifex, or (b) product license changed to AGPL or LGPL
+- **Redistribution**: AGPL-3.0 is **incompatible** with distributing PuthiBook under MIT license unless (a) commercial license purchased from Artifex, or (b) product license changed to AGPL or LGPL
 - **Risk**: Business decision (license incompatibility); engineering-wise capable but license blocks production use
 
 #### pdfcpu (Go)
@@ -230,11 +230,11 @@
 
 **Key licensing findings**:
 
-1. **pdf.js + pdf-lib**: MIT/Apache-2.0 compatible — zero cost, unrestricted redistribution. This is the only engine combination that aligns with PuthiFlow's "free-first" MIT license strategy without legal risk.
+1. **pdf.js + pdf-lib**: MIT/Apache-2.0 compatible — zero cost, unrestricted redistribution. This is the only engine combination that aligns with PuthiBook's "free-first" MIT license strategy without legal risk.
 
 2. **Nutrient / Apryse**: Commercial licenses required for production redistribution. Costs are significant ($$$ range) and require separate OEM/deployment agreements. Free trials explicitly prohibit production use.
 
-3. **MuPDF**: AGPL-3.0 is **incompatible** with PuthiFlow's MIT license. Commercial licensing from Artifex required for any shipped product — business decision, not just engineering.
+3. **MuPDF**: AGPL-3.0 is **incompatible** with PuthiBook's MIT license. Commercial licensing from Artifex required for any shipped product — business decision, not just engineering.
 
 4. **pdfcpu**: Apache-2.0 unrestricted, but is **not a PDF rendering engine** — it's a validation/merging tool with no viewer or editing UI capabilities.
 
@@ -247,7 +247,7 @@
 - **Nutrient/Apryse**: Explicitly document Bengali Unicode support in their capability matrices.
 - **MuPDF**: No libraqm shaping in JS/WASM — conjuncts would misrender; would need custom C build.
 
-**Recommended combination for PuthiFlow's free-first strategy**:
+**Recommended combination for PuthiBook's free-first strategy**:
 
 | Phase | Engine | Rationale |
 |---|---|---|

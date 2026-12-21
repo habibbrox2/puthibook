@@ -1,11 +1,22 @@
 # Changelog
 
-All notable changes to PuthiFlow will be documented in this file.
+All notable changes to PuthiBook will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+
+## [Unreleased]
+
+### Changed
+- **Product renamed: PuthiFlow → PuthiBook.** The GitHub repository is now
+  `habibbrox2/puthibook` and the tagline is "Read. Create. Organize." IPC
+  channels, Windows shell verbs, installer/app identity, workflow artifact
+  names and the Android applicationId migrated with first-run user-data
+  migration, so existing documents and settings carry over. The legacy
+  `puthiflowApi` bridge and theme keys remain for one release as a rollback
+  path. See the 1.4.0 release notes for the full migration list.
 
 ## [1.3.0] - 2026-12-12
 

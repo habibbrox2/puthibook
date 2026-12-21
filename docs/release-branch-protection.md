@@ -1,4 +1,4 @@
-# PuthiFlow release branch protection
+# PuthiBook release branch protection
 
 The production workflow is the only intended writer to temporary release/vX.Y.Z
 branches. It runs only through a manual workflow_dispatch from main. It creates
@@ -14,7 +14,7 @@ Two active repository rulesets are configured through the GitHub API:
 | Ruleset | ID | Target | Include | Rules |
 | --- | --- | --- | --- | --- |
 | Workflow-only release branches | 29206568 | Branch | `refs/heads/release/v*` | Block force pushes |
-| Immutable PuthiFlow version tags | 29206570 | Tag | `refs/tags/v*` | Restrict updates, Restrict deletions |
+| Immutable PuthiBook version tags | 29206570 | Tag | `refs/tags/v*` | Restrict updates, Restrict deletions |
 
 Neither ruleset has a bypass actor. That is deliberate, see the limitation
 below.
@@ -63,7 +63,7 @@ not write these refs.
 
 ## Operational constraints
 
-- Run PuthiFlow Production Release manually with branch set to main.
+- Run PuthiBook Production Release manually with branch set to main.
 - Choose the semantic bump type and prerelease flag.
 - Do not manually create, push, merge, retarget, or delete release/* branches.
 - Do not manually create, move, or delete v* tags.

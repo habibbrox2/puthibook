@@ -1,4 +1,4 @@
-﻿# Design System: PuthiFlow
+﻿# Design System: PuthiBook
 
 <!-- impeccable:design-schema 1 -->
 
@@ -6,7 +6,7 @@
 
 **Creative North Star: "The Editorial Sanctuary"**
 
-PuthiFlow is a secure, lightweight PDF reader and editor for Windows that brings the experience of handling physical documents to the digital desktop. The design philosophy balances functionality with restraint â€” tools should be present when needed, invisible when not. The interface respects the PDF as a container for information, whether text, form data, or scanned images, and supports both Latin and Bangla/Unicode writing systems without forcing a single visual language.
+PuthiBook is a secure, lightweight PDF reader and editor for Windows that brings the experience of handling physical documents to the digital desktop. The design philosophy balances functionality with restraint â€” tools should be present when needed, invisible when not. The interface respects the PDF as a container for information, whether text, form data, or scanned images, and supports both Latin and Bangla/Unicode writing systems without forcing a single visual language.
 
 **Key Characteristics:**
 - Native Windows feel within an Electron sandbox â€” not a web page masquerading as an app
@@ -94,7 +94,7 @@ Corner radius is used sparingly and consistently.
 - **Card corners:** 8px â€” when cards are used as a structural pattern (not currently in use but reserved)
 - **Circular elements:** 50% radius â€” for small status indicators (loading spinners, connection status)
 
-**No decorative borders** â€” one-sided borders, pseudo-elements as decorative accents, or hard offset shadows (`4px 4px 0`) are banned outside a genuinely neobrutalist world (which PuthiFlow is not).
+**No decorative borders** â€” one-sided borders, pseudo-elements as decorative accents, or hard offset shadows (`4px 4px 0`) are banned outside a genuinely neobrutalist world (which PuthiBook is not).
 
 ## Components
 

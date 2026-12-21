@@ -1,6 +1,6 @@
-# Contributing to PuthiFlow
+# Contributing to PuthiBook
 
-Thank you for your interest in contributing to PuthiFlow! This document outlines the guidelines for contributing to the project.
+Thank you for your interest in contributing to PuthiBook! This document outlines the guidelines for contributing to the project.
 
 ---
 
@@ -41,8 +41,8 @@ By participating in this project, you agree to abide by our Code of Conduct. Be 
 
 ```bash
 # Clone your fork
-git clone https://github.com/YOUR_USERNAME/puthiflow.git
-cd puthiflow
+git clone https://github.com/YOUR_USERNAME/puthibook.git
+cd puthibook
 
 # Install dependencies
 npm install
@@ -67,7 +67,7 @@ npm run lint -- --fix
 
 ## 📝 Code Style
 
-PuthiFlow uses ESLint for code style enforcement. Key rules:
+PuthiBook uses ESLint for code style enforcement. Key rules:
 
 - **Quotes:** Double quotes (`"`)
 - **Semicolons:** Required (`always`)
@@ -140,7 +140,7 @@ style: fix semicolons in preload.js
 
 ## 🧪 Testing
 
-PuthiFlow uses Jest for testing. Run tests with:
+PuthiBook uses Jest for testing. Run tests with:
 
 ```bash
 # All tests
@@ -165,23 +165,23 @@ npm test -- tests/renderer.test.js
 When reporting bugs, please include:
 
 1. **Operating System** (Windows 10/11, macOS, Linux)
-2. **PuthiFlow Version** (from `package.json` or Help > About)
+2. **PuthiBook Version** (from `package.json` or Help > About)
 3. **Steps to Reproduce** (numbered list)
 4. **Expected Behavior**
 5. **Actual Behavior**
 6. **Screenshots** (if applicable)
 7. **Error Logs** (from Developer Console)
 
-Open an issue at: https://github.com/habibbrox2/puthiflow/issues
+Open an issue at: https://github.com/habibbrox2/puthibook/issues
 
 ---
 
 ## 📬 Contact
 
-- **Repository:** https://github.com/habibbrox2/puthiflow
-- **Issues:** https://github.com/habibbrox2/puthiflow/issues
+- **Repository:** https://github.com/habibbrox2/puthibook
+- **Issues:** https://github.com/habibbrox2/puthibook/issues
 - **Email:** contact@puthiflow.app
 
 ---
 
-Thank you for contributing to PuthiFlow! 🎉
+Thank you for contributing to PuthiBook! 🎉

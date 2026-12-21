@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for PuthiFlow
+about: Suggest an idea for PuthiBook
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''

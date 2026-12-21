@@ -1,4 +1,4 @@
-# PuthiFlow Editor — E0 Interaction & Technical Specification
+# PuthiBook Editor — E0 Interaction & Technical Specification
 
 > Status: E0 spike complete (this document + `src/editor-geometry.js` prototype +
 > `scripts/make-editor-corpus.mjs`). No production editor wiring yet.
@@ -93,7 +93,7 @@ switch/close clears history.
 
 ## 6. Existing-text strategy (from roadmap §5, corpus-mapped)
 
-- **Mode A** — PuthiFlow-created free-text annotations: edit via pdf.js editor
+- **Mode A** — PuthiBook-created free-text annotations: edit via pdf.js editor
   lifecycle. Always in scope (E2).
 - **Mode B** — controlled replacement of existing page text: only for corpus
   classes the chosen backend proves (see backend evaluation). Unsupported

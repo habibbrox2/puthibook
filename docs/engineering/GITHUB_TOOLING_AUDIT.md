@@ -1,7 +1,7 @@
 # GitHub Tooling Audit
 
 - Date: 2026-12-21
-- Repository: `F:\Development\Projects\PuthiFlow` (`habibbrox2/puthiflow`, branch base `main` @ `f561552`)
+- Repository: `F:\Development\Projects\PuthiBook` (`habibbrox2/puthiflow`, branch base `main` @ `f561552`)
 - Scope: read-only audit of the repository followed by a bounded, non-destructive tooling integration.
 - Environment verified locally: Windows 11, Node.js `v24.22.1`, npm `11.19.1`, Python `3.15.1` with pip, Java 17 (Temurin), Android SDK installed, GitHub CLI authenticated as `habibbrox2`.
 

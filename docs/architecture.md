@@ -5,13 +5,13 @@
 > the engine comparison is `docs/architecture/PDF_ENGINE_EVALUATION.md`.
 
 ## Workspace boundary (single repo)
-- PuthiFlow uses **one Git repository** for both Windows desktop and Android apps.
+- PuthiBook uses **one Git repository** for both Windows desktop and Android apps.
 - Desktop Electron app lives at repo root (`src/`, `assets/`, `tests/`, `scripts/`).
 - `puthiflow-android/` is the Android subproject (Rust/Gradle) inside the same repo (not a separate Git repo).
 - Desktop and Android share product/brand direction. Build/test CI remains per platform (`ci-cd.yml`, `android-build.yml`), while production releases are unified in `.github/workflows/production-release.yml`: Windows and Android release jobs run in parallel and publish to the same GitHub Release.
 
 ## Project purpose
-PuthiFlow is a secure, lightweight PDF reader and editor for Windows: view,
+PuthiBook is a secure, lightweight PDF reader and editor for Windows: view,
 annotate, fill forms, OCR scanned pages, and perform page-level structural
 edits (merge, insert, replace, delete, rotate, crop, background, reorder).
 

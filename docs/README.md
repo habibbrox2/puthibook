@@ -1,4 +1,4 @@
-﻿# PuthiFlow Documentation Index
+﻿# PuthiBook Documentation Index
 
 ## Core
 - `architecture.md` — desktop architecture notes (source of truth summary)
