@@ -96,7 +96,7 @@
       "shortcutName": "PuthiBook",
       "license": "docs/branding/PUTHIBOOK_BRAND_GUIDELINES.md",
       "artifactName": "PuthiBook-Setup-${version}.exe",
-      "perMachine": false,
+      "perMachine": true,
       "allowElevation": true,
       "include": "build/installer.nsh",
       "installerIcon": "assets/brand/puthibook/puthibook.ico",
