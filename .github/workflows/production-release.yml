@@ -590,9 +590,10 @@ jobs:
           PDFCRAFT_KEY_PASSWORD: ${{ secrets.PDFCRAFT_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          chmod +x ./gradlew
           mkdir -p "$GITHUB_WORKSPACE/dist"
           for abi in arm64-v8a armeabi-v7a; do
-            ./gradlew assembleRelease "-Ppdfcraft.abis=$abi" "-Ppdfcraft.version=$VERSION" --no-daemon
+            sh ./gradlew assembleRelease "-Ppdfcraft.abis=$abi" "-Ppdfcraft.version=$VERSION" --no-daemon
             suffix=""
             if [[ "$abi" != "arm64-v8a" ]]; then
               suffix="-$abi"
