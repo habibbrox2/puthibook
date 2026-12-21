@@ -94,7 +94,6 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "PuthiBook",
-      "license": "docs/branding/PUTHIBOOK_BRAND_GUIDELINES.md",
       "artifactName": "PuthiBook-Setup-${version}.exe",
       "perMachine": false,
       "allowElevation": true,
