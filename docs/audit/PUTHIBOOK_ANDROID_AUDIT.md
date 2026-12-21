@@ -24,7 +24,7 @@
 - Kotlin + Jetpack Compose UI (`apps/`, `android/`).
 - Rust crates in the workspace (`Cargo.toml`, `crates/`) consumed through FFI (see `vendor/`).
 - Release signing via repository secrets named `PDFCRAFT_KEYSTORE_BASE64`, `PDFCRAFT_KEYSTORE_PASSWORD`, `PDFCRAFT_KEY_ALIAS`, `PDFCRAFT_KEY_PASSWORD`; a production release fails rather than ship a debug-signed APK when they are missing.
-- CI: `.github/workflows/android-build.yml` builds a debug APK on Android changes.
+- CI: signed release APKs are built through the `build-android` job in `.github/workflows/production-release.yml`, dispatched manually from `main`.
 - Fastlane metadata present (`fastlane/`).
 
 ## 3. Branding State

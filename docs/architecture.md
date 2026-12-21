@@ -8,7 +8,7 @@
 - PuthiBook uses **one Git repository** for both Windows desktop and Android apps.
 - Desktop Electron app lives at repo root (`src/`, `assets/`, `tests/`, `scripts/`).
 - `android/` is the Android subproject (Rust/Gradle) inside the same repo (not a separate Git repo).
-- Desktop and Android share product/brand direction. Build/test CI remains per platform (`ci-cd.yml`, `android-build.yml`), while production releases are unified in `.github/workflows/production-release.yml`: Windows and Android release jobs run in parallel and publish to the same GitHub Release.
+- Desktop and Android share product/brand direction. Build/test CI for Android runs through the `build-android` job in `.github/workflows/production-release.yml`, while production releases are unified in `.github/workflows/production-release.yml`: Windows and Android release jobs run in parallel and publish to the same GitHub Release.
 
 ## Project purpose
 PuthiBook is a secure, lightweight PDF reader and editor for Windows and
@@ -100,8 +100,9 @@ reorder).
   `PDFCRAFT_KEY_ALIAS`, `PDFCRAFT_KEY_PASSWORD`; a production release fails
   rather than shipping a debug-signed APK when they are missing.
 - CI (`.github/workflows/ci-cd.yml`) runs lint, Jest and a Windows updater build
-  smoke test on pushes/PRs to `main`/`clean-main`. Android Build
-  (`.github/workflows/android-build.yml`) builds a debug APK on Android changes.
+  smoke test on pushes/PRs to `main`/`clean-main`. Android releases are built by
+  the `build-android` job in `.github/workflows/production-release.yml`,
+  dispatched manually from `main`.
 
 ## Security and compatibility constraints
 - Renderer: `contextIsolation`, `sandbox`, no Node integration, strict CSP, no
