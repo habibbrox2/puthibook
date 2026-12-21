@@ -81,6 +81,10 @@ function Test-RegistryKeyExists([string]$Key) {
 function Get-RegistryValue([string]$Key, [string]$Name) {
   $key = Get-RegistryKeyFor $Key
   if ($null -eq $key) { return $null }
+  if ($key -isnot [Microsoft.Win32.RegistryKey]) {
+    Write-Host "DIAG: Get-RegistryKeyFor returned non-RegistryKey for '$Key': $($key.GetType().FullName) = '$key'"
+    return $null
+  }
   try {
     if ($Name -eq '') { return $key.GetValue('') }
     return $key.GetValue($Name)
