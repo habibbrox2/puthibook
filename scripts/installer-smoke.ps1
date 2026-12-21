@@ -183,7 +183,7 @@ function Get-UninstallEntry {
   )
   foreach ($root in $roots) {
     $entry = Get-ItemProperty $root -ErrorAction SilentlyContinue |
-      Where-Object { $_.DisplayName -eq 'PuthiBook' } |
+      Where-Object { $_.DisplayName -like 'PuthiBook*' } |
       Select-Object -First 1
     if ($entry) { return $entry }
   }
