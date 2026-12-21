@@ -327,7 +327,7 @@ beforeAll(async () => {
       return () => {};
     }),
   };
-  Object.defineProperty(window, "puthiflowApi", {
+  Object.defineProperty(window, "puthibookApi", {
     value: mockState.api,
     configurable: true,
     writable: true,

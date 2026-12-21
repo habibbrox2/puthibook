@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="puthibook-mono-title">
+  <title id="puthibook-mono-title">PuthiBook monochrome mark</title>
+  <!-- Android themed-icon / single-colour variant: solid A3 silhouette. -->
+  <path fill="#000000" d="M31 22 L13 13 L13 40 L31 47 Z"/>
+  <path fill="#000000" d="M33 22 L51 13 L51 40 L33 47 Z"/>
+</svg>

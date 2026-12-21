@@ -5,7 +5,7 @@ const Toolbar = () => {
 
   const handleOpen = async () => {
     try {
-      const result = await window.puthiflowApi.openFileDialog();
+      const result = await window.puthibookApi.openFileDialog();
       if (result && !result.canceled && result.filePaths && result.filePaths[0]) {
         setFilePath(result.filePaths[0]);
       }

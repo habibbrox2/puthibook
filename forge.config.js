@@ -5,8 +5,8 @@ module.exports = {
   publishers: [],
   hooks: [],
   packagerConfig: {
-    name: "PuthiFlow",
-    icon: "assets/brand/puthiflow.ico",
+    name: "PuthiBook",
+    icon: "assets/brand/puthibook/puthibook.ico",
     asar: true,
   },
 };

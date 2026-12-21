@@ -1,8 +1,8 @@
-// PuthiFlow in-app updater.
+// PuthiBook in-app updater.
 //
 // Keep the state machine independent from electron-updater so it can be
 // tested with a fake updater and the application can start without it.
-const UPDATE_EVENT_CHANNEL = "puthiflow:update-event";
+const UPDATE_EVENT_CHANNEL = "puthibook:update-event";
 const UPDATE_DISABLED_FLAG = "--disable-updates";
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -243,7 +243,7 @@ function createUpdater({
         status: UPDATE_STATUS.DOWNLOADED,
         version: normalizeVersion(info && info.version) || state.version,
         percent: 100,
-        message: "Update downloaded. Restart PuthiFlow to finish installing.",
+        message: "Update downloaded. Restart PuthiBook to finish installing.",
         error: "",
       });
     });
@@ -262,10 +262,10 @@ function createUpdater({
 
   function registerIpc() {
     if (!ipcMain || typeof ipcMain.handle !== "function") return;
-    ipcMain.handle("puthiflow:update-status", () => snapshot());
-    ipcMain.handle("puthiflow:update-check", () => check());
-    ipcMain.handle("puthiflow:update-download", () => download());
-    ipcMain.handle("puthiflow:update-install", () => install());
+    ipcMain.handle("puthibook:update-status", () => snapshot());
+    ipcMain.handle("puthibook:update-check", () => check());
+    ipcMain.handle("puthibook:update-download", () => download());
+    ipcMain.handle("puthibook:update-install", () => install());
   }
 
   function scheduleAutoCheck() {

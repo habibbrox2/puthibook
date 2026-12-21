@@ -1,4 +1,4 @@
-// PuthiFlow structural PDF operations.
+// PuthiBook structural PDF operations.
 //
 // All functions are pure: they take PDF bytes in and return new PDF bytes out.
 // pdf.js can render and annotate, but it cannot merge documents or add raster

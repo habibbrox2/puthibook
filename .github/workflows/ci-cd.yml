@@ -111,7 +111,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $output = 'installer'
-          $installer = Get-ChildItem "$output/PuthiFlow-Setup-*.exe" -File
+          $installer = Get-ChildItem "$output/PuthiBook-Setup-*.exe" -File
           if (-not $installer) { throw 'NSIS installer was not produced.' }
           $manifest = Join-Path $output 'latest.yml'
           if (-not (Test-Path $manifest)) { throw 'latest.yml was not produced.' }
@@ -127,9 +127,9 @@ jobs:
       - name: Upload Windows updater smoke artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: puthiflow-windows-updater-smoke
+          name: puthibook-windows-updater-smoke
           path: |
-            installer/PuthiFlow-Setup-*.exe
+            installer/PuthiBook-Setup-*.exe
             installer/latest.yml
             installer/*.blockmap
           if-no-files-found: error
@@ -160,7 +160,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: puthiflow-e2e-artifacts
+          name: puthibook-e2e-artifacts
           path: |
             test-results/
           if-no-files-found: ignore

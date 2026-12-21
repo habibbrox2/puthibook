@@ -153,26 +153,26 @@ describe("window creation", () => {
 describe("IPC registration", () => {
   test("registers every channel the preload uses", () => {
     expect([...mockHandlers.keys()].sort()).toEqual([
-      "puthiflow:add-ocr-text-layer",
-      "puthiflow:choose-attachment",
-      "puthiflow:choose-directory",
-      "puthiflow:get-metadata",
-      "puthiflow:get-pending-file",
-      "puthiflow:get-sample-pdf",
-      "puthiflow:open-file-dialog",
-      "puthiflow:read-file-buffer",
-      "puthiflow:read-image-buffer",
-      "puthiflow:run-ocr",
-      "puthiflow:save-image",
-      "puthiflow:save-images",
-      "puthiflow:save-json",
-      "puthiflow:save-pdf",
-      "puthiflow:shell-set",
-      "puthiflow:shell-status",
-      "puthiflow:update-check",
-      "puthiflow:update-download",
-      "puthiflow:update-install",
-      "puthiflow:update-status",
+      "puthibook:add-ocr-text-layer",
+      "puthibook:choose-attachment",
+      "puthibook:choose-directory",
+      "puthibook:get-metadata",
+      "puthibook:get-pending-file",
+      "puthibook:get-sample-pdf",
+      "puthibook:open-file-dialog",
+      "puthibook:read-file-buffer",
+      "puthibook:read-image-buffer",
+      "puthibook:run-ocr",
+      "puthibook:save-image",
+      "puthibook:save-images",
+      "puthibook:save-json",
+      "puthibook:save-pdf",
+      "puthibook:shell-set",
+      "puthibook:shell-status",
+      "puthibook:update-check",
+      "puthibook:update-download",
+      "puthibook:update-install",
+      "puthibook:update-status",
     ]);
   });
 
@@ -183,7 +183,7 @@ describe("IPC registration", () => {
       canceled: false,
       filePaths: [attachmentPath],
     });
-    const result = await mockHandlers.get("puthiflow:choose-attachment")(trustedEvent);
+    const result = await mockHandlers.get("puthibook:choose-attachment")(trustedEvent);
     expect(result.canceled).toBe(false);
     expect(result.name).toBe("attachment.txt");
     expect(Buffer.from(result.bytes).toString("utf8")).toBe("attached bytes");
@@ -192,14 +192,14 @@ describe("IPC registration", () => {
       canceled: true,
       filePaths: [],
     });
-    await expect(mockHandlers.get("puthiflow:choose-attachment")(trustedEvent)).resolves.toEqual({
+    await expect(mockHandlers.get("puthibook:choose-attachment")(trustedEvent)).resolves.toEqual({
       canceled: true,
     });
   });
 
   test("open-file-dialog sanitizes caller options", async () => {
     mockDialog.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
-    const handler = mockHandlers.get("puthiflow:open-file-dialog");
+    const handler = mockHandlers.get("puthibook:open-file-dialog");
 
     await handler(trustedEvent, { properties: ["openFile"], filters: [{ name: "All", extensions: ["*"] }] });
 
@@ -210,7 +210,7 @@ describe("IPC registration", () => {
 
   test("open-file-dialog keeps multi-select and folder picks", async () => {
     mockDialog.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
-    const handler = mockHandlers.get("puthiflow:open-file-dialog");
+    const handler = mockHandlers.get("puthibook:open-file-dialog");
 
     await handler(trustedEvent, { properties: ["openFile", "multiSelections"] });
     expect(mockDialog.showOpenDialog.mock.calls.at(-1)[1].properties).toEqual([
@@ -226,7 +226,7 @@ describe("IPC registration", () => {
 
   test("open-file-dialog drops unknown properties", async () => {
     mockDialog.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
-    const handler = mockHandlers.get("puthiflow:open-file-dialog");
+    const handler = mockHandlers.get("puthibook:open-file-dialog");
 
     await handler(trustedEvent, { properties: ["openFile", "openExternal", "__proto__"] });
     expect(mockDialog.showOpenDialog.mock.calls.at(-1)[1].properties).toEqual(["openFile"]);
@@ -234,7 +234,7 @@ describe("IPC registration", () => {
 
   test("open-file-dialog keeps the full PDF-and-images filter", async () => {
     mockDialog.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
-    const handler = mockHandlers.get("puthiflow:open-file-dialog");
+    const handler = mockHandlers.get("puthibook:open-file-dialog");
     const extensions = ["pdf", ...main.IMAGE_EXTENSIONS];
 
     await handler(trustedEvent, { properties: ["openFile"], filters: [{ name: "All", extensions }] });
@@ -245,7 +245,7 @@ describe("IPC registration", () => {
 
   test("open-file-dialog rejects unsafe filter entries", async () => {
     mockDialog.showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] });
-    const handler = mockHandlers.get("puthiflow:open-file-dialog");
+    const handler = mockHandlers.get("puthibook:open-file-dialog");
 
     await handler(
       trustedEvent,
@@ -258,8 +258,8 @@ describe("IPC registration", () => {
 
   test("read-file-buffer returns real bytes for a real PDF", async () => {
     mockDialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [pdfPath] });
-    await mockHandlers.get("puthiflow:open-file-dialog")(trustedEvent, { properties: ["openFile"] });
-    const handler = mockHandlers.get("puthiflow:read-file-buffer");
+    await mockHandlers.get("puthibook:open-file-dialog")(trustedEvent, { properties: ["openFile"] });
+    const handler = mockHandlers.get("puthibook:read-file-buffer");
     const result = await handler(trustedEvent, pdfPath);
 
     expect(result.name).toBe("sample.pdf");
@@ -269,8 +269,8 @@ describe("IPC registration", () => {
 
   test("read-image-buffer returns image bytes for supported formats", async () => {
     mockDialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [pngPath] });
-    await mockHandlers.get("puthiflow:open-file-dialog")(trustedEvent, { properties: ["openFile"] });
-    const handler = mockHandlers.get("puthiflow:read-image-buffer");
+    await mockHandlers.get("puthibook:open-file-dialog")(trustedEvent, { properties: ["openFile"] });
+    const handler = mockHandlers.get("puthibook:read-image-buffer");
     const result = await handler(trustedEvent, pngPath);
 
     expect(result.name).toBe("photo.png");
@@ -279,19 +279,19 @@ describe("IPC registration", () => {
   });
 
   test("read-image-buffer accepts every advertised extension", async () => {
-    const handler = mockHandlers.get("puthiflow:read-image-buffer");
+    const handler = mockHandlers.get("puthibook:read-image-buffer");
     for (const extension of main.IMAGE_EXTENSIONS) {
       const file = path.join(tmpDir, `sample.${extension}`);
       fs.writeFileSync(file, Buffer.from([1, 2, 3]));
       mockDialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [file] });
-      await mockHandlers.get("puthiflow:open-file-dialog")(trustedEvent, { properties: ["openFile"] });
+      await mockHandlers.get("puthibook:open-file-dialog")(trustedEvent, { properties: ["openFile"] });
       const result = await handler(trustedEvent, file);
       expect(result.size).toBe(3);
     }
   });
 
   test("read-image-buffer refuses PDFs, unknown types and missing files", async () => {
-    const handler = mockHandlers.get("puthiflow:read-image-buffer");
+    const handler = mockHandlers.get("puthibook:read-image-buffer");
 
     await expect(handler(trustedEvent, pdfPath)).rejects.toThrow(/only png, jpeg/i);
     await expect(handler(trustedEvent, path.join(tmpDir, "notes.txt"))).rejects.toThrow(
@@ -308,14 +308,14 @@ describe("IPC registration", () => {
   });
 
   test("read-image-buffer refuses empty image files", async () => {
-    const handler = mockHandlers.get("puthiflow:read-image-buffer");
+    const handler = mockHandlers.get("puthibook:read-image-buffer");
     const empty = path.join(tmpDir, "empty.png");
     fs.writeFileSync(empty, Buffer.alloc(0));
     await expect(handler(trustedEvent, empty)).rejects.toThrow(/empty/i);
   });
 
   test("save-pdf writes bytes and appends a .pdf extension", async () => {
-    const handler = mockHandlers.get("puthiflow:save-pdf");
+    const handler = mockHandlers.get("puthibook:save-pdf");
     const noExt = path.join(tmpDir, "written-without-extension");
     mockDialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: noExt });
 
@@ -330,13 +330,13 @@ describe("IPC registration", () => {
   });
 
   test("save-pdf rejects missing payloads", async () => {
-    const handler = mockHandlers.get("puthiflow:save-pdf");
+    const handler = mockHandlers.get("puthibook:save-pdf");
     await expect(handler(trustedEvent, { defaultPath: "x.pdf" })).rejects.toThrow(/valid PDF data/i);
     await expect(handler(trustedEvent, null)).rejects.toThrow(/valid PDF data/i);
   });
 
   test("save-json writes UTF-8 text and appends a .json extension", async () => {
-    const handler = mockHandlers.get("puthiflow:save-json");
+    const handler = mockHandlers.get("puthibook:save-json");
     const noExt = path.join(tmpDir, "form-data-no-ext");
     mockDialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: noExt });
     const text = JSON.stringify({ fullName: "Asha Rahman" }, null, 2);
@@ -349,7 +349,7 @@ describe("IPC registration", () => {
   });
 
   test("save-json rejects missing or oversized payloads", async () => {
-    const handler = mockHandlers.get("puthiflow:save-json");
+    const handler = mockHandlers.get("puthibook:save-json");
     await expect(handler(trustedEvent, { defaultPath: "x.json" })).rejects.toThrow(/form data/i);
     await expect(handler(trustedEvent, null)).rejects.toThrow(/form data/i);
     await expect(
@@ -358,7 +358,7 @@ describe("IPC registration", () => {
   });
 
   test("save-image writes PNG bytes and appends a .png extension", async () => {
-    const handler = mockHandlers.get("puthiflow:save-image");
+    const handler = mockHandlers.get("puthibook:save-image");
     const target = path.join(tmpDir, "exported-page");
     mockDialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
@@ -371,7 +371,7 @@ describe("IPC registration", () => {
   });
 
   test("save-image sanitizes the default name and rejects bad payloads", async () => {
-    const handler = mockHandlers.get("puthiflow:save-image");
+    const handler = mockHandlers.get("puthibook:save-image");
     mockDialog.showSaveDialog.mockResolvedValue({ canceled: true });
 
     await handler(trustedEvent, { defaultPath: "../../evil.png", bytes: new Uint8Array([1]) });
@@ -383,8 +383,8 @@ describe("IPC registration", () => {
 
   test("save-images writes a sanitized batch into an existing folder", async () => {
     mockDialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [tmpDir] });
-    await mockHandlers.get("puthiflow:open-file-dialog")(trustedEvent, { properties: ["openDirectory"] });
-    const handler = mockHandlers.get("puthiflow:save-images");
+    await mockHandlers.get("puthibook:open-file-dialog")(trustedEvent, { properties: ["openDirectory"] });
+    const handler = mockHandlers.get("puthibook:save-images");
     const result = await handler(trustedEvent, {
       folder: tmpDir,
       images: [
@@ -400,7 +400,7 @@ describe("IPC registration", () => {
   });
 
   test("save-images rejects relative, missing and file destinations", async () => {
-    const handler = mockHandlers.get("puthiflow:save-images");
+    const handler = mockHandlers.get("puthibook:save-images");
 
     await expect(
       handler(trustedEvent, { folder: "relative/dir", images: [{ name: "a.png", bytes: new Uint8Array([1]) }] })
@@ -420,7 +420,7 @@ describe("IPC registration", () => {
   });
 
   test("choose-directory returns the picked folder", async () => {
-    const handler = mockHandlers.get("puthiflow:choose-directory");
+    const handler = mockHandlers.get("puthibook:choose-directory");
     mockDialog.showOpenDialog.mockResolvedValue({
       canceled: false,
       filePaths: [tmpDir],
@@ -455,7 +455,7 @@ describe("path validation (security)", () => {
   });
 
   test("read-file-buffer refuses non-PDF paths before touching disk", async () => {
-    const handler = mockHandlers.get("puthiflow:read-file-buffer");
+    const handler = mockHandlers.get("puthibook:read-file-buffer");
     await expect(handler(trustedEvent, path.join(tmpDir, "notes.txt"))).rejects.toThrow(/only \.pdf/i);
     await expect(handler(trustedEvent, null)).rejects.toThrow(/invalid file path/i);
   });
@@ -526,7 +526,7 @@ describe("OS integration", () => {
     try {
       // The renderer must have pulled the pending launch already; that call is
       // also the ready signal.
-      const pendingHandler = mockHandlers.get("puthiflow:get-pending-file");
+      const pendingHandler = mockHandlers.get("puthibook:get-pending-file");
       pendingHandler({ senderFrame: { url: pathToFileURL(path.join(__dirname, "..", "src", "index.html")).href } });
 
       const [win] = mockCreatedWindows;
@@ -540,7 +540,7 @@ describe("OS integration", () => {
 
       expect(win.focus).toHaveBeenCalled();
       expect(win.webContents.send).toHaveBeenCalledTimes(1);
-      expect(win.webContents.send).toHaveBeenCalledWith("puthiflow:open-files", {
+      expect(win.webContents.send).toHaveBeenCalledWith("puthibook:open-files", {
         files: [path.resolve(pdfPath), path.resolve(second)],
         mode: "combine",
       });
@@ -550,7 +550,7 @@ describe("OS integration", () => {
   });
 
   test("pending launch is delivered exactly once", async () => {
-    const handler = mockHandlers.get("puthiflow:get-pending-file");
+    const handler = mockHandlers.get("puthibook:get-pending-file");
     // Drain anything a previous test queued, then prove it is not repeated.
     await handler(trustedEvent);
     await expect(handler(trustedEvent)).resolves.toBeNull();
@@ -560,7 +560,7 @@ describe("OS integration", () => {
     const samplePath = main.getSamplePdfPath();
     expect(samplePath).toBeTruthy();
     expect(fs.existsSync(samplePath)).toBe(true);
-    const handler = mockHandlers.get("puthiflow:get-sample-pdf");
+    const handler = mockHandlers.get("puthibook:get-sample-pdf");
     const result = await handler(trustedEvent);
     expect(result.name).toMatch(/\.pdf$/);
     expect(Buffer.from(result.buffer).subarray(0, 5).toString()).toBe("%PDF-");
@@ -581,7 +581,7 @@ describe("Explorer right-click integration", () => {
   }
 
   windowsTest("enabling writes the menu pair plus the Shift-only open verb", async () => {
-    const handler = mockHandlers.get("puthiflow:shell-set");
+    const handler = mockHandlers.get("puthibook:shell-set");
     execFileSync.mockClear();
 
     const result = await handler(trustedEvent, true);
@@ -598,19 +598,29 @@ describe("Explorer right-click integration", () => {
     expect(flags).toMatch(/--combine-pdf/);
     expect(flags).toMatch(/MultiSelectModel/);
     expect(flags).toMatch(/Player/);
-    expect(flags).toMatch(/Convert to PuthiFlow PDF/);
-    expect(flags).toMatch(/Combine files in PuthiFlow/);
-    expect(flags).toMatch(/Open in PuthiFlow/);
+    expect(flags).toMatch(/Convert to PuthiBook PDF/);
+    expect(flags).toMatch(/Combine files in PuthiBook/);
+    expect(flags).toMatch(/Open in PuthiBook/);
 
-    // "Open" is hidden behind Shift: every PuthiFlow.Open root gets an empty
+    // "Open" is hidden behind Shift: every PuthiBook.Open root gets an empty
     // Extended value; the two visible menu items never do.
     const extendedCalls = adds.filter(([, args]) => args.join(" ").includes(" Extended "));
     expect(extendedCalls.length).toBe(9);
-    expect(extendedCalls.every(([, args]) => args[1].includes("PuthiFlow.Open"))).toBe(true);
+    expect(extendedCalls.every(([, args]) => args[1].includes("PuthiBook.Open"))).toBe(true);
 
     // A version marker lets an installed build repair label changes.
     expect(
-      adds.some(([, args]) => args.join(" ").includes("PuthiFlow.Integration"))
+      adds.some(([, args]) => args.join(" ").includes("PuthiBook.Integration"))
+    ).toBe(true);
+
+    // Brand migration: old PuthiFlow verbs and marker are deleted on enable.
+    const deletes = deleteCalls();
+    expect(deletes.length).toBeGreaterThan(0);
+    expect(
+      deletes.some(([, args]) => args[1].includes("PuthiFlow.Integration"))
+    ).toBe(true);
+    expect(
+      deletes.some(([, args]) => args[1].includes("PuthiFlow.Convert"))
     ).toBe(true);
 
     // The registered executable is this process, and every key lives under HKCU.
@@ -622,17 +632,21 @@ describe("Explorer right-click integration", () => {
   });
 
   windowsTest("disabling removes exactly the keys that were written", async () => {
-    const handler = mockHandlers.get("puthiflow:shell-set");
+    const handler = mockHandlers.get("puthibook:shell-set");
     execFileSync.mockClear();
 
     const result = await handler(trustedEvent, false);
     expect(result.supported).toBe(true);
-    // 28 verb roots (incl. the version marker) + 27 command subkeys.
-    expect(deleteCalls().length).toBe(55);
+    // 28 PuthiBook verb roots (incl. marker) + 27 command subkeys, plus the
+    // 28 legacy PuthiFlow roots: disabling also drops the old brand.
+    expect(deleteCalls().length).toBe(83);
+    expect(
+      deleteCalls().some(([, args]) => args[1].includes("PuthiFlow.Integration"))
+    ).toBe(true);
   });
 
   test("non-boolean requests are refused before touching the registry", async () => {
-    const handler = mockHandlers.get("puthiflow:shell-set");
+    const handler = mockHandlers.get("puthibook:shell-set");
     execFileSync.mockClear();
 
     await expect(handler(trustedEvent, "on")).rejects.toThrow(/invalid shell integration request/i);
@@ -641,7 +655,7 @@ describe("Explorer right-click integration", () => {
   });
 
   windowsTest("status reads the registered command back", async () => {
-    const handler = mockHandlers.get("puthiflow:shell-status");
+    const handler = mockHandlers.get("puthibook:shell-status");
     execFileSync.mockClear();
     execFileSync.mockReturnValue("");
 

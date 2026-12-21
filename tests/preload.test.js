@@ -30,10 +30,13 @@ beforeEach(() => {
 });
 
 describe("exposed API surface", () => {
-  test("exposes exactly one bridge object with a small, explicit surface", () => {
-    expect(mockExpose).toHaveBeenCalledTimes(1);
+  test("exposes the new bridge and a legacy alias to the same object", () => {
+    expect(mockExpose).toHaveBeenCalledTimes(2);
     const [name, exposed] = mockExpose.mock.calls[0];
-    expect(name).toBe("puthiflowApi");
+    expect(name).toBe("puthibookApi");
+    const [legacyName, legacyExposed] = mockExpose.mock.calls[1];
+    expect(legacyName).toBe("puthiflowApi");
+    expect(legacyExposed).toBe(exposed);
     expect(Object.keys(exposed).sort()).toEqual([
       "addOcrTextLayer",
       "checkForUpdates",
@@ -83,7 +86,7 @@ describe("openFileDialog", () => {
       message: "ignore me",
     });
 
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:open-file-dialog", {
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:open-file-dialog", {
       properties: ["openFile", "multiSelections"],
       filters: [{ name: "PDF", extensions: ["pdf"] }],
     });
@@ -94,14 +97,14 @@ describe("openFileDialog", () => {
 
   test("tolerates garbage input", async () => {
     await api.openFileDialog("not-an-object");
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:open-file-dialog", {});
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:open-file-dialog", {});
   });
 });
 
 describe("readFileBuffer", () => {
   test("forwards a valid path", async () => {
     await api.readFileBuffer("C:\\docs\\file.pdf");
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:read-file-buffer", "C:\\docs\\file.pdf");
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:read-file-buffer", "C:\\docs\\file.pdf");
   });
 
   test("rejects non-string and blank paths without calling IPC", async () => {
@@ -115,7 +118,7 @@ describe("savePdf", () => {
   test("forwards bytes and default name", async () => {
     const bytes = new Uint8Array([37, 80, 68, 70]);
     await api.savePdf("out.pdf", bytes);
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:save-pdf", {
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:save-pdf", {
       defaultPath: "out.pdf",
       bytes,
     });
@@ -133,7 +136,7 @@ describe("onOpenFiles", () => {
     const callback = jest.fn();
     const dispose = api.onOpenFiles(callback);
 
-    expect(mockOn).toHaveBeenCalledWith("puthiflow:open-files", expect.any(Function));
+    expect(mockOn).toHaveBeenCalledWith("puthibook:open-files", expect.any(Function));
     const [, handler] = mockOn.mock.calls[0];
     const launch = { files: ["C:\\docs\\a.pdf", "C:\\pics\\b.png"], mode: "combine" };
     handler({ sender: {} }, launch);
@@ -141,7 +144,7 @@ describe("onOpenFiles", () => {
 
     expect(typeof dispose).toBe("function");
     dispose();
-    expect(mockRemoveListener).toHaveBeenCalledWith("puthiflow:open-files", handler);
+    expect(mockRemoveListener).toHaveBeenCalledWith("puthibook:open-files", handler);
   });
 
   test("ignores non-function callbacks", () => {
@@ -158,12 +161,12 @@ describe("Explorer integration bridge", () => {
       supported: true,
       enabled: true,
     });
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:shell-status");
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:shell-status");
   });
 
   test("setShellIntegration only forwards booleans", async () => {
     await api.setShellIntegration(true);
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:shell-set", true);
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:shell-set", true);
 
     await expect(api.setShellIntegration("yes")).rejects.toThrow(
       /invalid shell integration request/i
@@ -175,7 +178,7 @@ describe("Explorer integration bridge", () => {
 describe("image import bridge", () => {
   test("readImageBuffer forwards a validated path", async () => {
     await api.readImageBuffer("C:\\photos\\a.webp");
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:read-image-buffer", "C:\\photos\\a.webp");
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:read-image-buffer", "C:\\photos\\a.webp");
   });
 
   test("readImageBuffer rejects paths that are not strings", async () => {
@@ -189,7 +192,7 @@ describe("image export bridge", () => {
   test("saveImage forwards bytes and validates input", async () => {
     const bytes = new Uint8Array([1, 2, 3]);
     await api.saveImage("page.png", bytes);
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:save-image", {
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:save-image", {
       defaultPath: "page.png",
       bytes,
     });
@@ -203,7 +206,7 @@ describe("image export bridge", () => {
   test("saveImages forwards a validated batch", async () => {
     const images = [{ name: "p1.png", bytes: new Uint8Array([1]) }];
     await api.saveImages("C:\\out", images);
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:save-images", {
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:save-images", {
       folder: "C:\\out",
       images,
     });
@@ -223,41 +226,41 @@ describe("image export bridge", () => {
 
   test("chooseDirectory asks the main process", async () => {
     await api.chooseDirectory();
-    expect(mockInvoke).toHaveBeenCalledWith("puthiflow:choose-directory");
+    expect(mockInvoke).toHaveBeenCalledWith("puthibook:choose-directory");
   });
 });
 
 describe("auto-update bridge", () => {
   test("chooseAttachment asks the main process", async () => {
     await api.chooseAttachment();
-    expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:choose-attachment");
+    expect(mockInvoke).toHaveBeenLastCalledWith("puthibook:choose-attachment");
   });
 
   test("forwards every update action to its own channel", async () => {
     await api.getUpdateStatus();
-    expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:update-status");
+    expect(mockInvoke).toHaveBeenLastCalledWith("puthibook:update-status");
 
     await api.checkForUpdates();
-    expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:update-check");
+    expect(mockInvoke).toHaveBeenLastCalledWith("puthibook:update-check");
 
     await api.downloadUpdate();
-    expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:update-download");
+    expect(mockInvoke).toHaveBeenLastCalledWith("puthibook:update-download");
 
     await api.installUpdate();
-    expect(mockInvoke).toHaveBeenLastCalledWith("puthiflow:update-install");
+    expect(mockInvoke).toHaveBeenLastCalledWith("puthibook:update-install");
   });
 
   test("onUpdateEvent registers, forwards and removes its listener", () => {
     const callback = jest.fn();
     const dispose = api.onUpdateEvent(callback);
 
-    expect(mockOn).toHaveBeenCalledWith("puthiflow:update-event", expect.any(Function));
+    expect(mockOn).toHaveBeenCalledWith("puthibook:update-event", expect.any(Function));
     const [, handler] = mockOn.mock.calls[0];
     handler({ sender: {} }, { status: "available", version: "1.2.0" });
     expect(callback).toHaveBeenCalledWith({ status: "available", version: "1.2.0" });
 
     dispose();
-    expect(mockRemoveListener).toHaveBeenCalledWith("puthiflow:update-event", handler);
+    expect(mockRemoveListener).toHaveBeenCalledWith("puthibook:update-event", handler);
   });
 
   test("onUpdateEvent ignores non-function callbacks", () => {

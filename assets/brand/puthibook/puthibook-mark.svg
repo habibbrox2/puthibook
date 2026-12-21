@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="puthibook-mark-title">
+  <title id="puthibook-mark-title">PuthiBook mark</title>
+  <!--
+    PuthiBook symbol (canonical, Concept A3 geometry): a geometric open book.
+    Outer top corners are the highest points; top edges slope down to the
+    spine notch; outer edges are vertical; bottom edges converge to a centre
+    point where a violet diamond hangs. Spine gap x = 31..33 (negative space).
+    Grid: 64 x 64. Left page electric blue, right page cyan, diamond violet.
+  -->
+  <path fill="#2563EB" d="M31 22 L13 13 L13 40 L31 47 Z"/>
+  <path fill="#22D3EE" d="M33 22 L51 13 L51 40 L33 47 Z"/>
+  <path fill="#8B5CF6" d="M32 46 L36 50.5 L32 55 L28 50.5 Z"/>
+</svg>

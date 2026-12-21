@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" role="img" aria-labelledby="wm-h-light-title">
+  <title id="wm-h-light-title">PuthiBook horizontal wordmark (light)</title>
+  <!--
+    Horizontal lockup for light backgrounds (canonical A3 mark).
+    Live text (<text>): outline the type in Inkscape before treating this as
+    a production lockup master.
+  -->
+  <path fill="#2563EB" d="M31 22 L13 13 L13 40 L31 47 Z"/>
+  <path fill="#22D3EE" d="M33 22 L51 13 L51 40 L33 47 Z"/>
+  <path fill="#8B5CF6" d="M32 46 L36 50.5 L32 55 L28 50.5 Z"/>
+  <text x="62" y="41" font-family="'Segoe UI','Noto Sans Bengali',sans-serif" font-size="30" font-weight="700" letter-spacing="-0.5"><tspan fill="#0B1B3A">Puthi</tspan><tspan fill="#2563EB">Book</tspan></text>
+</svg>

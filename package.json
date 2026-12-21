@@ -1,16 +1,16 @@
 {
-  "name": "puthiflow",
-  "productName": "PuthiFlow",
+  "name": "puthibook",
+  "productName": "PuthiBook",
   "version": "1.3.0",
-  "description": "PuthiFlow - Secure, lightweight PDF reader for Windows",
-  "author": "PuthiFlow",
+  "description": "PuthiBook - Secure, lightweight PDF workspace for Windows",
+  "author": "PuthiBook",
   "license": "MIT",
-  "homepage": "https://github.com/habibbrox2/puthiflow",
+  "homepage": "https://github.com/habibbrox2/puthibook",
   "main": "src/main.js",
   "scripts": {
     "start": "electron src/main.js",
     "start:direct": "electron src/main.js",
-    "make": "electron-packager . PuthiFlow --platform=win32 --arch=x64 --icon=assets/brand/puthiflow.ico --out=dist --overwrite --prune",
+    "make": "electron-packager . PuthiBook --platform=win32 --arch=x64 --icon=assets/brand/puthibook/puthibook.ico --out=dist --overwrite --prune",
     "dist": "electron-builder --win --x64 --publish never",
     "lint": "eslint .",
     "test": "jest",
@@ -44,15 +44,15 @@
   },
   "forge": {
     "packagerConfig": {
-      "name": "PuthiFlow",
-      "icon": "assets/brand/puthiflow.ico",
+      "name": "PuthiBook",
+      "icon": "assets/brand/puthibook/puthibook.ico",
       "asar": true
     },
     "makers": []
   },
   "build": {
-    "appId": "com.puthiflow.app",
-    "productName": "PuthiFlow",
+    "appId": "com.puthibook.app",
+    "productName": "PuthiBook",
     "directories": {
       "output": "installer"
     },
@@ -63,8 +63,8 @@
     ],
     "extraFiles": [
       {
-        "from": "assets/brand/puthiflow.ico",
-        "to": "assets/brand/puthiflow.ico"
+        "from": "assets/brand/puthibook/puthibook.ico",
+        "to": "assets/brand/puthibook/puthibook.ico"
       }
     ],
     "win": {
@@ -76,13 +76,13 @@
           ]
         }
       ],
-      "icon": "assets/brand/puthiflow.ico",
-      "publisherName": "PuthiFlow",
+      "icon": "assets/brand/puthibook/puthibook.ico",
+      "publisherName": "PuthiBook",
       "fileAssociations": [
         {
           "ext": "pdf",
           "name": "PDF Document",
-          "description": "Open PDF with PuthiFlow",
+          "description": "Open PDF with PuthiBook",
           "role": "Viewer"
         }
       ],
@@ -92,7 +92,7 @@
       {
         "ext": "pdf",
         "name": "PDF Document",
-        "description": "Open PDF with PuthiFlow",
+        "description": "Open PDF with PuthiBook",
         "role": "Viewer"
       }
     ],
@@ -101,14 +101,14 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "PuthiFlow",
-      "license": "assets/brand/BRAND_GUIDELINES.md",
-      "artifactName": "PuthiFlow-Setup-${version}.exe",
+      "shortcutName": "PuthiBook",
+      "license": "docs/branding/PUTHIBOOK_BRAND_GUIDELINES.md",
+      "artifactName": "PuthiBook-Setup-${version}.exe",
       "perMachine": false,
       "allowElevation": true,
-      "installerIcon": "assets/brand/puthiflow.ico",
-      "uninstallerIcon": "assets/brand/puthiflow.ico",
-      "installerHeaderIcon": "assets/brand/puthiflow.ico",
+      "installerIcon": "assets/brand/puthibook/puthibook.ico",
+      "uninstallerIcon": "assets/brand/puthibook/puthibook.ico",
+      "installerHeaderIcon": "assets/brand/puthibook/puthibook.ico",
       "include": "build/installer.nsh"
     },
     "asar": true,
@@ -119,7 +119,7 @@
       {
         "provider": "github",
         "owner": "habibbrox2",
-        "repo": "puthiflow",
+        "repo": "puthibook",
         "releaseType": "draft"
       }
     ]

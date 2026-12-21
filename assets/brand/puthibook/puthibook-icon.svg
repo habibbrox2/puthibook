@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="puthibook-icon-title">
+  <title id="puthibook-icon-title">PuthiBook application icon</title>
+  <!--
+    Square 1:1 application icon: deep navy field, the open-book symbol centred
+    (Concept A3 geometry). Mark bounds x 13..51 (centre 32), y 13..55
+    (centre 34); drawn at 3x: translate = (128 - 32*3, 128 - 34*3) = (32, 26).
+    Page colours lifted one step for contrast on the dark field.
+  -->
+  <rect width="256" height="256" rx="48" fill="#0B1B3A"/>
+  <g transform="translate(32 26) scale(3)">
+    <path fill="#3B82F6" d="M31 22 L13 13 L13 40 L31 47 Z"/>
+    <path fill="#22D3EE" d="M33 22 L51 13 L51 40 L33 47 Z"/>
+    <path fill="#A78BFA" d="M32 46 L36 50.5 L32 55 L28 50.5 Z"/>
+  </g>
+</svg>
