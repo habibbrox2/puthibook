@@ -11,16 +11,18 @@ const {
   isTrustedSender,
 } = require("./ipc-security");
 const { areUpdatesDisabled, createUpdater } = require("./updater");
+const { migrateUserData } = require("./user-data-migration");
 const {
   SHELL_VERBS,
   buildPlan,
   applyPlan,
   removePlan,
+  removeLegacyIntegration,
   planMatches,
   isSupported: isShellSupported,
 } = require("./shell-integration");
 
-const APP_ID = "com.puthiflow.app";
+const APP_ID = "com.puthibook.app";
 const MAX_PDF_BYTES = 512 * 1024 * 1024; // 512 MB guard against runaway reads
 const MAX_IMAGE_BYTES = 64 * 1024 * 1024; // 64 MB per exported/stamped image
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per embedded PDF attachment
@@ -106,8 +108,8 @@ const updater = createUpdater({
 });
 
 function getIconPath() {
-  const ico = path.join(__dirname, "..", "assets", "brand", "puthiflow.ico");
-  const svg = path.join(__dirname, "..", "assets", "brand", "puthiflow-mark.svg");
+  const ico = path.join(__dirname, "..", "assets", "brand", "puthibook", "puthibook.ico");
+  const svg = path.join(__dirname, "..", "assets", "brand", "puthibook", "puthibook-mark.svg");
   if (fs.existsSync(ico)) return ico;
   return svg;
 }
@@ -289,7 +291,7 @@ function flushLaunch() {
     !(typeof mainWindow.isDestroyed === "function" && mainWindow.isDestroyed());
   if (windowAlive && rendererReady) {
     focusMainWindow();
-    mainWindow.webContents.send("puthiflow:open-files", launch);
+    mainWindow.webContents.send("puthibook:open-files", launch);
     return;
   }
   // The renderer is not listening yet; it pulls this once it starts.
@@ -329,6 +331,9 @@ function setShellIntegration(enabled) {
   try {
     if (enabled) applyPlan(plan, { execFileSync });
     else removePlan(plan, { execFileSync });
+    // Brand migration: always drop the old PuthiFlow verbs so Explorer shows
+    // only the PuthiBook entries (or none, when disabling). Idempotent.
+    removeLegacyIntegration(IMAGE_EXTENSIONS, { execFileSync });
   } catch (err) {
     return {
       supported: true,
@@ -425,7 +430,7 @@ function isValidPdfBytes(bytes) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    title: "PuthiFlow",
+    title: "PuthiBook",
     width: 1180,
     height: 800,
     minWidth: 900,
@@ -493,7 +498,7 @@ function createWindow() {
   return mainWindow;
 }
 
-handleIpc("puthiflow:open-file-dialog", async (event, options) => {
+handleIpc("puthibook:open-file-dialog", async (event, options) => {
   const result = await dialog.showOpenDialog(
     mainWindow || undefined,
     sanitizeDialogOptions(options)
@@ -507,7 +512,7 @@ handleIpc("puthiflow:open-file-dialog", async (event, options) => {
   return result;
 });
 
-handleIpc("puthiflow:read-file-buffer", async (event, filePath) => {
+handleIpc("puthibook:read-file-buffer", async (event, filePath) => {
   const resolved = resolvePdfPath(filePath);
   if (!authorizedReads.isAllowed(resolved)) {
     throw new Error("File was not selected by the user.");
@@ -515,7 +520,7 @@ handleIpc("puthiflow:read-file-buffer", async (event, filePath) => {
   return readPdfFile(resolved);
 });
 
-handleIpc("puthiflow:read-image-buffer", async (event, filePath) => {
+handleIpc("puthibook:read-image-buffer", async (event, filePath) => {
   const resolved = resolveImagePath(filePath);
   if (!authorizedReads.isAllowed(resolved)) {
     throw new Error("File was not selected by the user.");
@@ -523,7 +528,7 @@ handleIpc("puthiflow:read-image-buffer", async (event, filePath) => {
   return readImageFile(resolved);
 });
 
-handleIpc("puthiflow:choose-attachment", async () => {
+handleIpc("puthibook:choose-attachment", async () => {
   const result = await dialog.showOpenDialog(mainWindow || undefined, {
     title: "Attach a file",
     properties: ["openFile"],
@@ -551,7 +556,7 @@ handleIpc("puthiflow:choose-attachment", async () => {
   };
 });
 
-handleIpc("puthiflow:save-pdf", async (event, payload) => {
+handleIpc("puthibook:save-pdf", async (event, payload) => {
   const { defaultPath, bytes } = payload || {};
   if (!isValidPdfBytes(bytes)) throw new Error("No valid PDF data supplied.");
   const result = await dialog.showSaveDialog(mainWindow || undefined, {
@@ -566,7 +571,7 @@ handleIpc("puthiflow:save-pdf", async (event, payload) => {
   return { canceled: false, filePath: target };
 });
 
-handleIpc("puthiflow:save-json", async (event, payload) => {
+handleIpc("puthibook:save-json", async (event, payload) => {
   const { defaultPath, text } = payload || {};
   if (typeof text !== "string" || text.length === 0) {
     throw new Error("No form data supplied.");
@@ -590,12 +595,12 @@ handleIpc("puthiflow:save-json", async (event, payload) => {
 
 // Unsaved-state handshake with the renderer. The close guard needs to know
 // whether edits are pending and whether a requested save succeeded.
-ipcMain.on("puthiflow:dirty-state", (event, dirty) => {
+ipcMain.on("puthibook:dirty-state", (event, dirty) => {
   assertTrustedSender(event);
   rendererDirty = Boolean(dirty);
 });
 
-ipcMain.on("puthiflow:save-finished", (event, result) => {
+ipcMain.on("puthibook:save-finished", (event, result) => {
   assertTrustedSender(event);
   const resolve = pendingSaveResolver;
   pendingSaveResolver = null;
@@ -614,7 +619,7 @@ function requestRendererSave() {
       clearTimeout(timer);
       resolve(Boolean(result && result.saved));
     };
-    mainWindow.webContents.send("puthiflow:request-save");
+    mainWindow.webContents.send("puthibook:request-save");
   });
 }
 
@@ -703,7 +708,7 @@ async function ocrPages(pages, langs) {
   }
 }
 
-handleIpc("puthiflow:run-ocr", async (event, payload) => {
+handleIpc("puthibook:run-ocr", async (event, payload) => {
   const images = payload && Array.isArray(payload.images) ? payload.images : null;
   if (!images || !images.length) throw new Error("No page images supplied.");
   if (images.length > MAX_OCR_PAGES) {
@@ -745,7 +750,7 @@ handleIpc("puthiflow:run-ocr", async (event, payload) => {
 const OCR_FONT_PATH = path.join(__dirname, "..", "assets", "fonts", "NotoSansBengali-Regular.ttf");
 const MAX_OCR_LAYER_BYTES = 256 * 1024 * 1024;
 
-handleIpc("puthiflow:add-ocr-text-layer", async (event, payload) => {
+handleIpc("puthibook:add-ocr-text-layer", async (event, payload) => {
   const { bytes, runs } = payload || {};
   if (!isValidPdfBytes(bytes)) throw new Error("No valid PDF data supplied.");
   const sourceLength = bytes.byteLength === undefined ? bytes.length : bytes.byteLength;
@@ -773,7 +778,7 @@ function assertMetadataSource(bytes) {
   }
 }
 
-handleIpc("puthiflow:get-metadata", async (event, payload) => {
+handleIpc("puthibook:get-metadata", async (event, payload) => {
   const bytes = payload && payload.bytes;
   assertMetadataSource(bytes);
   const { PDFDocument } = require("pdf-lib");
@@ -801,23 +806,23 @@ handleIpc("puthiflow:get-metadata", async (event, payload) => {
 
 // The renderer pulls the OS-supplied launch once its listeners exist, which
 // removes the ready-to-show / module-load race that silently dropped the file.
-handleIpc("puthiflow:get-pending-file", async () => {
+handleIpc("puthibook:get-pending-file", async () => {
   rendererReady = true;
   const launch = pendingLaunch;
   pendingLaunch = null;
   return launch;
 });
 
-handleIpc("puthiflow:shell-status", async () => shellStatus());
+handleIpc("puthibook:shell-status", async () => shellStatus());
 
-handleIpc("puthiflow:shell-set", async (event, enabled) => {
+handleIpc("puthibook:shell-set", async (event, enabled) => {
   if (typeof enabled !== "boolean") {
     throw new Error("Invalid shell integration request.");
   }
   return setShellIntegration(enabled);
 });
 
-handleIpc("puthiflow:choose-directory", async () => {
+handleIpc("puthibook:choose-directory", async () => {
   const result = await dialog.showOpenDialog(mainWindow || undefined, {
     title: "Choose a folder for the images",
     properties: ["openDirectory", "createDirectory"],
@@ -829,7 +834,7 @@ handleIpc("puthiflow:choose-directory", async () => {
   return { canceled: false, folder: result.filePaths[0] };
 });
 
-handleIpc("puthiflow:save-image", async (event, payload) => {
+handleIpc("puthibook:save-image", async (event, payload) => {
   const { defaultPath, bytes } = payload || {};
   if (!isValidImageBytes(bytes)) throw new Error("No valid image data supplied.");
   const result = await dialog.showSaveDialog(mainWindow || undefined, {
@@ -845,7 +850,7 @@ handleIpc("puthiflow:save-image", async (event, payload) => {
   return { canceled: false, filePath: target };
 });
 
-handleIpc("puthiflow:save-images", async (event, payload) => {
+handleIpc("puthibook:save-images", async (event, payload) => {
   const { folder, images } = payload || {};
   if (typeof folder !== "string" || !path.isAbsolute(folder)) {
     throw new Error("Invalid destination folder.");
@@ -880,7 +885,7 @@ handleIpc("puthiflow:save-images", async (event, payload) => {
   return { canceled: false, folder, files: written };
 });
 
-handleIpc("puthiflow:get-sample-pdf", async () => {
+handleIpc("puthibook:get-sample-pdf", async () => {
   const samplePath = getSamplePdfPath();
   if (!samplePath) throw new Error("Sample PDF is not available.");
   // Bundled content is trusted by construction; authorize it explicitly.
@@ -908,6 +913,23 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(() => {
+    // Continuity: copy the legacy PuthiFlow profile once before the renderer
+    // loads, so theme and panel preferences survive the product rename.
+    if (typeof app.getPath === "function") {
+      try {
+        const result = migrateUserData({
+          appDataRoot: app.getPath("appData"),
+          currentUserData: app.getPath("userData"),
+        });
+        if (result.migrated) console.log("Migrated PuthiFlow user data to PuthiBook.");
+        else if (result.reason && result.reason.startsWith("error:")) {
+          console.warn("User-data migration failed:", result.reason);
+        }
+      } catch (err) {
+        console.warn("User-data migration skipped:", err && err.message);
+      }
+    }
+
     if (initShellIntegration(process.argv)) {
       app.quit();
       return;

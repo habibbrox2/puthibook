@@ -83,7 +83,7 @@ describe("disabled environments", () => {
     });
     expect(autoUpdater.on).not.toHaveBeenCalled();
 
-    const state = await channels.get("puthiflow:update-check")();
+    const state = await channels.get("puthibook:update-check")();
     expect(state.status).toBe(UPDATE_STATUS.DISABLED);
     expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
   });
@@ -98,10 +98,10 @@ describe("update lifecycle", () => {
   test("registers the four update channels", () => {
     const { channels } = makeHarness();
     expect([...channels.keys()].sort()).toEqual([
-      "puthiflow:update-check",
-      "puthiflow:update-download",
-      "puthiflow:update-install",
-      "puthiflow:update-status",
+      "puthibook:update-check",
+      "puthibook:update-download",
+      "puthibook:update-install",
+      "puthibook:update-status",
     ]);
   });
 
@@ -128,7 +128,7 @@ describe("update lifecycle", () => {
       canDownload: true,
       canInstall: false,
     });
-    expect(sent.at(-1).channel).toBe("puthiflow:update-event");
+    expect(sent.at(-1).channel).toBe("puthibook:update-event");
     expect(sent.at(-1).payload.status).toBe(UPDATE_STATUS.AVAILABLE);
   });
 

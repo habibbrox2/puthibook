@@ -16,25 +16,25 @@ const api = {
             filters: Array.isArray(options.filters) ? options.filters : undefined,
           }
         : {};
-    return ipcRenderer.invoke("puthiflow:open-file-dialog", safeOptions);
+    return ipcRenderer.invoke("puthibook:open-file-dialog", safeOptions);
   },
 
   readFileBuffer: async (filePath) => {
     if (typeof filePath !== "string" || filePath.trim() === "") {
       throw new Error("Invalid file path.");
     }
-    return ipcRenderer.invoke("puthiflow:read-file-buffer", filePath);
+    return ipcRenderer.invoke("puthibook:read-file-buffer", filePath);
   },
 
   readImageBuffer: async (filePath) => {
     if (typeof filePath !== "string" || filePath.trim() === "") {
       throw new Error("Invalid image path.");
     }
-    return ipcRenderer.invoke("puthiflow:read-image-buffer", filePath);
+    return ipcRenderer.invoke("puthibook:read-image-buffer", filePath);
   },
 
   chooseAttachment: async () => {
-    return ipcRenderer.invoke("puthiflow:choose-attachment");
+    return ipcRenderer.invoke("puthibook:choose-attachment");
   },
 
   savePdf: async (defaultPath, bytes) => {
@@ -44,7 +44,7 @@ const api = {
     if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
       throw new Error("Invalid PDF data.");
     }
-    return ipcRenderer.invoke("puthiflow:save-pdf", { defaultPath, bytes });
+    return ipcRenderer.invoke("puthibook:save-pdf", { defaultPath, bytes });
   },
 
   saveJson: async (defaultPath, text) => {
@@ -54,7 +54,7 @@ const api = {
     if (typeof text !== "string" || text.length === 0) {
       throw new Error("Invalid form data.");
     }
-    return ipcRenderer.invoke("puthiflow:save-json", { defaultPath, text });
+    return ipcRenderer.invoke("puthibook:save-json", { defaultPath, text });
   },
 
   runOCR: async (images, options = {}) => {
@@ -77,7 +77,7 @@ const api = {
       Array.isArray(options.langs) && options.langs.length
         ? options.langs
         : ["ben", "eng"];
-    return ipcRenderer.invoke("puthiflow:run-ocr", { images: safeImages, langs });
+    return ipcRenderer.invoke("puthibook:run-ocr", { images: safeImages, langs });
   },
 
   addOcrTextLayer: async (bytes, runs) => {
@@ -103,22 +103,22 @@ const api = {
         text: run.text,
       };
     });
-    return ipcRenderer.invoke("puthiflow:add-ocr-text-layer", { bytes, runs: safeRuns });
+    return ipcRenderer.invoke("puthibook:add-ocr-text-layer", { bytes, runs: safeRuns });
   },
 
   getMetadata: async (bytes) => {
     if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
       throw new Error("Invalid PDF data.");
     }
-    return ipcRenderer.invoke("puthiflow:get-metadata", { bytes });
+    return ipcRenderer.invoke("puthibook:get-metadata", { bytes });
   },
 
   getPendingFile: async () => {
-    return ipcRenderer.invoke("puthiflow:get-pending-file");
+    return ipcRenderer.invoke("puthibook:get-pending-file");
   },
 
   chooseDirectory: async () => {
-    return ipcRenderer.invoke("puthiflow:choose-directory");
+    return ipcRenderer.invoke("puthibook:choose-directory");
   },
 
   saveImage: async (defaultPath, bytes) => {
@@ -128,7 +128,7 @@ const api = {
     if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
       throw new Error("Invalid image data.");
     }
-    return ipcRenderer.invoke("puthiflow:save-image", { defaultPath, bytes });
+    return ipcRenderer.invoke("puthibook:save-image", { defaultPath, bytes });
   },
 
   saveImages: async (folder, images) => {
@@ -148,72 +148,75 @@ const api = {
       }
       return { name: image.name, bytes: image.bytes };
     });
-    return ipcRenderer.invoke("puthiflow:save-images", { folder, images: safeImages });
+    return ipcRenderer.invoke("puthibook:save-images", { folder, images: safeImages });
   },
 
   reportDirtyState: (dirty) => {
-    ipcRenderer.send("puthiflow:dirty-state", Boolean(dirty));
+    ipcRenderer.send("puthibook:dirty-state", Boolean(dirty));
   },
 
   onRequestSave: (callback) => {
     if (typeof callback !== "function") return () => {};
     const handler = () => callback();
-    ipcRenderer.on("puthiflow:request-save", handler);
-    return () => ipcRenderer.removeListener("puthiflow:request-save", handler);
+    ipcRenderer.on("puthibook:request-save", handler);
+    return () => ipcRenderer.removeListener("puthibook:request-save", handler);
   },
 
   reportSaveFinished: (result) => {
-    ipcRenderer.send("puthiflow:save-finished", {
+    ipcRenderer.send("puthibook:save-finished", {
       saved: Boolean(result && result.saved),
     });
   },
 
   getSamplePdf: async () => {
-    return ipcRenderer.invoke("puthiflow:get-sample-pdf");
+    return ipcRenderer.invoke("puthibook:get-sample-pdf");
   },
 
   getShellIntegration: async () => {
-    return ipcRenderer.invoke("puthiflow:shell-status");
+    return ipcRenderer.invoke("puthibook:shell-status");
   },
 
   setShellIntegration: async (enabled) => {
     if (typeof enabled !== "boolean") {
       throw new Error("Invalid shell integration request.");
     }
-    return ipcRenderer.invoke("puthiflow:shell-set", enabled);
+    return ipcRenderer.invoke("puthibook:shell-set", enabled);
   },
 
   getUpdateStatus: async () => {
-    return ipcRenderer.invoke("puthiflow:update-status");
+    return ipcRenderer.invoke("puthibook:update-status");
   },
 
   checkForUpdates: async () => {
-    return ipcRenderer.invoke("puthiflow:update-check");
+    return ipcRenderer.invoke("puthibook:update-check");
   },
 
   downloadUpdate: async () => {
-    return ipcRenderer.invoke("puthiflow:update-download");
+    return ipcRenderer.invoke("puthibook:update-download");
   },
 
   installUpdate: async () => {
-    return ipcRenderer.invoke("puthiflow:update-install");
+    return ipcRenderer.invoke("puthibook:update-install");
   },
 
   onUpdateEvent: (callback) => {
     if (typeof callback !== "function") return () => {};
     const handler = (_event, state) => callback(state);
-    ipcRenderer.on("puthiflow:update-event", handler);
-    return () => ipcRenderer.removeListener("puthiflow:update-event", handler);
+    ipcRenderer.on("puthibook:update-event", handler);
+    return () => ipcRenderer.removeListener("puthibook:update-event", handler);
   },
 
   onOpenFiles: (callback) => {
     if (typeof callback !== "function") return () => {};
     const handler = (_event, launch) => callback(launch);
-    ipcRenderer.on("puthiflow:open-files", handler);
-    return () => ipcRenderer.removeListener("puthiflow:open-files", handler);
+    ipcRenderer.on("puthibook:open-files", handler);
+    return () => ipcRenderer.removeListener("puthibook:open-files", handler);
   },
 };
 
+contextBridge.exposeInMainWorld("puthibookApi", api);
+// One-release compatibility: older renderer code and extensions may still
+// look up the previous bridge name. Both names reference the same object.
 contextBridge.exposeInMainWorld("puthiflowApi", api);
 
 module.exports = { api };

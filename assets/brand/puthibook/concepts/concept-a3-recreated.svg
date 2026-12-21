@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="recreated-title">
+  <title id="recreated-title">PuthiBook recreated mark</title>
+  <!--
+    Recreated directly as vector (Concept A3): classic open-book silhouette.
+    Top edges slope down to the spine notch, outer edges vertical, bottom
+    edges converge to the centre point; the violet diamond is attached at
+    that point. Spine gap x = 31..33 (negative space).
+    Grid: 64 x 64. Pages span x 13..51, y 13..47; diamond spans y 46..55.
+  -->
+  <path fill="#2563EB" d="M31 22 L13 13 L13 40 L31 47 Z"/>
+  <path fill="#22D3EE" d="M33 22 L51 13 L51 40 L33 47 Z"/>
+  <path fill="#8B5CF6" d="M32 46 L36 50.5 L32 55 L28 50.5 Z"/>
+</svg>

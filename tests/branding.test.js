@@ -13,6 +13,7 @@ const path = require("path");
 const {
   DARK_WORDMARK,
   LIGHT_WORDMARK,
+  LEGACY_THEME_STORAGE_KEY,
   MARK,
   SPLASH_MIN_MS,
   THEME_STORAGE_KEY,
@@ -100,9 +101,9 @@ describe("logo variants", () => {
   test("light surfaces use the light wordmark, dark surfaces the dark one", () => {
     expect(wordmarkForTheme("light")).toBe(LIGHT_WORDMARK);
     expect(wordmarkForTheme("dark")).toBe(DARK_WORDMARK);
-    expect(LIGHT_WORDMARK).toContain("puthiflow-logo.svg");
-    expect(DARK_WORDMARK).toContain("puthiflow-logo-dark.svg");
-    expect(MARK).toContain("puthiflow-mark.svg");
+    expect(LIGHT_WORDMARK).toContain("puthibook-wordmark-horizontal-light.svg");
+    expect(DARK_WORDMARK).toContain("puthibook-wordmark-horizontal-dark.svg");
+    expect(MARK).toContain("puthibook-mark.svg");
     expect(wordmarkForTheme("blue")).toBe(LIGHT_WORDMARK);
   });
 });
@@ -114,6 +115,13 @@ describe("persistence", () => {
     expect(storeTheme("dark", storage)).toBe(true);
     expect(storage.getItem(THEME_STORAGE_KEY)).toBe("dark");
     expect(getStoredTheme(storage)).toBe("dark");
+  });
+
+  test("migrates a legacy preference once and keeps the old key", () => {
+    const storage = memoryStorage({ [LEGACY_THEME_STORAGE_KEY]: "dark" });
+    expect(getStoredTheme(storage)).toBe("dark");
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(storage.getItem(LEGACY_THEME_STORAGE_KEY)).toBe("dark");
   });
 
   test("ignores invalid values and broken storage", () => {
@@ -154,7 +162,7 @@ describe("applyTheme", () => {
 
 describe("applyInitialTheme + toggleTheme", () => {
   test("prefers the pre-paint value stamped by branding-init.js", () => {
-    const { doc } = docStub({ view: { __puthiflowInitialTheme: "dark" } });
+    const { doc } = docStub({ view: { __puthibookInitialTheme: "dark" } });
     const storage = memoryStorage({ [THEME_STORAGE_KEY]: "light" });
     expect(applyInitialTheme(doc, storage)).toBe("dark");
   });
@@ -200,7 +208,7 @@ describe("splash timing", () => {
     };
     const timers = [];
     const doc = {
-      defaultView: { __puthiflowSplashStartedAt: 900 },
+      defaultView: { __puthibookSplashStartedAt: 900 },
       getElementById: (id) => (id === "splash" ? splash : null),
     };
 
@@ -245,6 +253,7 @@ describe("branding-init.js (pre-paint script)", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    delete window.__puthibookInitialTheme;
     delete window.__puthiflowInitialTheme;
     delete document.documentElement.dataset.theme;
   });
@@ -253,13 +262,22 @@ describe("branding-init.js (pre-paint script)", () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
     eval(initCode); // eslint-disable-line no-eval
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.__puthibookInitialTheme).toBe("dark");
     expect(window.__puthiflowInitialTheme).toBe("dark");
-    expect(typeof window.__puthiflowSplashStartedAt).toBe("number");
+    expect(typeof window.__puthibookSplashStartedAt).toBe("number");
+  });
+
+  test("migrates a legacy saved preference before paint", () => {
+    window.localStorage.setItem(LEGACY_THEME_STORAGE_KEY, "dark");
+    eval(initCode); // eslint-disable-line no-eval
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY)).toBe("dark");
   });
 
   test("defaults to light with no saved preference", () => {
     eval(initCode); // eslint-disable-line no-eval
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(window.__puthiflowInitialTheme).toBe("light");
+    expect(window.__puthibookInitialTheme).toBe("light");
   });
 });

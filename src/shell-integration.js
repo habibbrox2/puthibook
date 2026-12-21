@@ -21,7 +21,7 @@ const REG_EXE = "reg.exe";
  * rewrites the whole integration, so an already-installed copy picks up label
  * or behaviour changes on its next start.
  */
-const PLAN_VERSION = "3";
+const PLAN_VERSION = "4";
 
 /**
  * `scope` decides where a verb is registered:
@@ -37,20 +37,20 @@ const PLAN_VERSION = "3";
  */
 const SHELL_VERBS = [
   {
-    id: "PuthiFlow.Convert",
-    label: "Convert to PuthiFlow PDF",
+    id: "PuthiBook.Convert",
+    label: "Convert to PuthiBook PDF",
     flag: "--convert-images",
     scope: "images",
   },
   {
-    id: "PuthiFlow.Combine",
-    label: "Combine files in PuthiFlow…",
+    id: "PuthiBook.Combine",
+    label: "Combine files in PuthiBook…",
     flag: "--combine-pdf",
     scope: "images+pdf+any",
   },
   {
-    id: "PuthiFlow.Open",
-    label: "Open in PuthiFlow",
+    id: "PuthiBook.Open",
+    label: "Open in PuthiBook",
     flag: "--open",
     scope: "pdf+images",
     extended: true,
@@ -63,7 +63,7 @@ function isSupported() {
   return process.platform === "win32";
 }
 
-/** `"C:\path with spaces\PuthiFlow.exe" "--open" "%1"` */
+/** `"C:\path with spaces\PuthiBook.exe" "--open" "%1"` */
 function quote(value) {
   return `"${String(value).replace(/"/g, "")}"`;
 }
@@ -146,7 +146,7 @@ function buildPlan({ exePath, appPath, packaged = false, extensions = [] }) {
   // Marker so an installed copy can detect that the verb set changed and
   // rewrite itself (labels, icons, hidden verbs) on the next start.
   plan.push({
-    key: "HKCU\\Software\\Classes\\PuthiFlow.Integration",
+    key: "HKCU\\Software\\Classes\\PuthiBook.Integration",
     name: "Version",
     data: PLAN_VERSION,
   });
@@ -217,14 +217,14 @@ function removePlan(plan, { execFileSync }) {
 /**
  * Reads the integration back from the registry.
  *
- * Two things are checked: the `PuthiFlow.Integration\Version` marker (so a
+ * Two things are checked: the `PuthiBook.Integration\Version` marker (so a
  * renamed label or a new verb gets repaired on the next launch) and every
  * registered command line (so a moved or reinstalled executable gets repaired
  * too). This reports the true state of the feature, not just "some keys exist".
  */
 function planMatches(plan, { execFileSync }) {
   const version = plan.find(
-    (op) => op.key.endsWith("\\PuthiFlow.Integration") && op.name === "Version"
+    (op) => op.key.endsWith("\\PuthiBook.Integration") && op.name === "Version"
   );
   if (!version) return false;
 
@@ -253,11 +253,60 @@ function planMatches(plan, { execFileSync }) {
   });
 }
 
+/**
+ * Legacy PuthiFlow verb cleanup. Existing installations have the old verbs in
+ * Explorer's context menu; when the PuthiBook integration is enabled we delete
+ * them so users never see two brands for the same action. Missing keys are not
+ * an error, and the marker is removed last via the shared helper below.
+ */
+const LEGACY_VERB_IDS = ["PuthiFlow.Convert", "PuthiFlow.Combine", "PuthiFlow.Open"];
+const LEGACY_MARKER_KEY = "HKCU\\Software\\Classes\\PuthiFlow.Integration";
+
+/**
+ * Pure: the exact registry keys used by the old brand's integration.
+ * @param {string[]} extensions
+ * @returns {string[]}
+ */
+function buildLegacyCleanupPlan(extensions = []) {
+  const scopes = [
+    { id: LEGACY_VERB_IDS[0], scope: "images" },
+    { id: LEGACY_VERB_IDS[1], scope: "images+pdf+any" },
+    { id: LEGACY_VERB_IDS[2], scope: "pdf+images" },
+  ];
+  const keys = [];
+  for (const { id, scope } of scopes) {
+    for (const target of scopeTargets({ scope }, extensions)) {
+      keys.push(verbRoot(target, id));
+    }
+  }
+  keys.push(LEGACY_MARKER_KEY);
+  return keys;
+}
+
+/** Removes the legacy keys. Idempotent; safe to call on every startup. */
+function removeLegacyIntegration(extensions = [], { execFileSync } = {}) {
+  if (typeof execFileSync !== "function") {
+    throw new Error("execFileSync is required.");
+  }
+  for (const key of buildLegacyCleanupPlan(extensions)) {
+    try {
+      runReg(execFileSync, ["delete", key, "/f"]);
+    } catch (_) {
+      /* absent key: nothing to clean up */
+    }
+  }
+  return true;
+}
+
 module.exports = {
   PLAN_VERSION,
   SHELL_VERBS,
+  LEGACY_VERB_IDS,
+  LEGACY_MARKER_KEY,
   buildPlan,
   buildCommand,
+  buildLegacyCleanupPlan,
+  removeLegacyIntegration,
   applyPlan,
   removePlan,
   planMatches,

@@ -1,4 +1,4 @@
-name: PuthiFlow Production Release
+name: PuthiBook Production Release
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: puthiflow-production-release
+  group: puthibook-production-release
   cancel-in-progress: false
 
 jobs:
@@ -256,7 +256,7 @@ jobs:
               echo "::error::Tag $TAG appeared unexpectedly. Refusing to overwrite it."
               exit 1
             fi
-            git tag -a "$TAG" "$RELEASE_SHA" -m "PuthiFlow $TAG"
+            git tag -a "$TAG" "$RELEASE_SHA" -m "PuthiBook $TAG"
             git push origin "$TAG"
           fi
 
@@ -310,15 +310,15 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $source = 'dist/PuthiFlow-win32-x64'
-          if (-not (Test-Path "$source/PuthiFlow.exe")) { throw 'Portable executable was not produced.' }
-          Compress-Archive -Path "$source/*" -DestinationPath 'PuthiFlow-Portable-Windows-x64.zip' -CompressionLevel Optimal
+          $source = 'dist/PuthiBook-win32-x64'
+          if (-not (Test-Path "$source/PuthiBook.exe")) { throw 'Portable executable was not produced.' }
+          Compress-Archive -Path "$source/*" -DestinationPath 'PuthiBook-Portable-Windows-x64.zip' -CompressionLevel Optimal
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: puthiflow-portable
-          path: PuthiFlow-Portable-Windows-x64.zip
+          name: puthibook-portable
+          path: PuthiBook-Portable-Windows-x64.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -360,7 +360,7 @@ jobs:
           EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $installers = @(Get-ChildItem 'installer/PuthiFlow-Setup-*.exe' -File)
+          $installers = @(Get-ChildItem 'installer/PuthiBook-Setup-*.exe' -File)
           if ($installers.Count -ne 1) { throw "Expected exactly one NSIS installer; found $($installers.Count)." }
           $installer = $installers[0]
           $manifestPath = 'installer/latest.yml'
@@ -382,9 +382,9 @@ jobs:
       - name: Upload installer and updater metadata
         uses: actions/upload-artifact@v4
         with:
-          name: puthiflow-installer
+          name: puthibook-installer
           path: |
-            installer/PuthiFlow-Setup-*.exe
+            installer/PuthiBook-Setup-*.exe
             installer/latest.yml
             installer/*.blockmap
           if-no-files-found: error
@@ -467,8 +467,8 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
           echo "PDFCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
 
-      # one APK per ABI: 64-bit ARM for most phones (puthiflow-android-<version>.apk),
-      # 32-bit ARM for older and low-end ones (puthiflow-android-<version>-armeabi-v7a.apk)
+      # one APK per ABI: 64-bit ARM for most phones (puthibook-android-<version>.apk),
+      # 32-bit ARM for older and low-end ones (puthibook-android-<version>-armeabi-v7a.apk)
       - name: Build signed release APKs
         working-directory: puthiflow-android/android
         env:
@@ -485,7 +485,7 @@ jobs:
             if [[ "$abi" != "arm64-v8a" ]]; then
               suffix="-$abi"
             fi
-            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/puthiflow-android-$VERSION$suffix.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/puthibook-android-$VERSION$suffix.apk"
           done
 
       - name: Verify APK signatures
@@ -509,7 +509,7 @@ jobs:
       - name: Upload Android release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: puthiflow-android-apks
+          name: puthibook-android-apks
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 7
@@ -527,19 +527,19 @@ jobs:
       - name: Download portable artifact
         uses: actions/download-artifact@v4
         with:
-          name: puthiflow-portable
+          name: puthibook-portable
           path: release-assets
 
       - name: Download installer artifact
         uses: actions/download-artifact@v4
         with:
-          name: puthiflow-installer
+          name: puthibook-installer
           path: release-assets
 
       - name: Download Android APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: puthiflow-android-apks
+          name: puthibook-android-apks
           path: release-assets
 
       - name: Validate release asset set and generate checksums
@@ -548,15 +548,15 @@ jobs:
           EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           set -euo pipefail
-          test -s "PuthiFlow-Setup-$EXPECTED_VERSION.exe"
-          test -s "PuthiFlow-Setup-$EXPECTED_VERSION.exe.blockmap"
+          test -s "PuthiBook-Setup-$EXPECTED_VERSION.exe"
+          test -s "PuthiBook-Setup-$EXPECTED_VERSION.exe.blockmap"
           test -s latest.yml
-          test -s PuthiFlow-Portable-Windows-x64.zip
-          test -s "puthiflow-android-$EXPECTED_VERSION.apk"
-          test -s "puthiflow-android-$EXPECTED_VERSION-armeabi-v7a.apk"
+          test -s PuthiBook-Portable-Windows-x64.zip
+          test -s "puthibook-android-$EXPECTED_VERSION.apk"
+          test -s "puthibook-android-$EXPECTED_VERSION-armeabi-v7a.apk"
           grep -Eq "^version: ['\"]?$EXPECTED_VERSION" latest.yml
-          grep -Eq "^path: ['\"]?PuthiFlow-Setup-$EXPECTED_VERSION\.exe" latest.yml
-          sha256sum PuthiFlow-Setup-*.exe PuthiFlow-Setup-*.exe.blockmap latest.yml PuthiFlow-Portable-Windows-x64.zip puthiflow-android-*.apk > SHA256SUMS.txt
+          grep -Eq "^path: ['\"]?PuthiBook-Setup-$EXPECTED_VERSION\.exe" latest.yml
+          sha256sum PuthiBook-Setup-*.exe PuthiBook-Setup-*.exe.blockmap latest.yml PuthiBook-Portable-Windows-x64.zip puthibook-android-*.apk > SHA256SUMS.txt
           test -s SHA256SUMS.txt
 
       - name: Publish or update the exact-tag GitHub Release
@@ -564,7 +564,7 @@ jobs:
         with:
           tag_name: ${{ needs.prepare-release.outputs.tag }}
           target_commitish: ${{ needs.prepare-release.outputs.release_sha }}
-          name: PuthiFlow ${{ needs.prepare-release.outputs.tag }}
+          name: PuthiBook ${{ needs.prepare-release.outputs.tag }}
           files: release-assets/*
           overwrite_files: true
           generate_release_notes: true
@@ -618,12 +618,12 @@ jobs:
 
             const assets = new Map(release.assets.map(asset => [asset.name, asset]));
             const required = [
-              "PuthiFlow-Setup-" + process.env.EXPECTED_VERSION + ".exe",
-              "PuthiFlow-Setup-" + process.env.EXPECTED_VERSION + ".exe.blockmap",
+              "PuthiBook-Setup-" + process.env.EXPECTED_VERSION + ".exe",
+              "PuthiBook-Setup-" + process.env.EXPECTED_VERSION + ".exe.blockmap",
               "latest.yml",
-              "PuthiFlow-Portable-Windows-x64.zip",
-              "puthiflow-android-" + process.env.EXPECTED_VERSION + ".apk",
-              "puthiflow-android-" + process.env.EXPECTED_VERSION + "-armeabi-v7a.apk",
+              "PuthiBook-Portable-Windows-x64.zip",
+              "puthibook-android-" + process.env.EXPECTED_VERSION + ".apk",
+              "puthibook-android-" + process.env.EXPECTED_VERSION + "-armeabi-v7a.apk",
               "SHA256SUMS.txt"
             ];
             for (const name of required) {

@@ -1,12 +1,43 @@
-; PuthiFlow NSIS include (used by electron-builder nsis.include)
+; PuthiBook NSIS include (used by electron-builder nsis.include)
 ; Keeps Explorer shell-integration cleanup aligned with src/shell-integration.js.
 
 !macro customInstall
   ; Shell integration is registered by the app at runtime (HKCU, no elevation).
+  ; Nothing to clean up at install time; legacy brands are removed by the
+  ; app on first packaged launch and by customUnInstall below.
 !macroend
 
 !macro customUnInstall
-  ; Remove Explorer context-menu verbs registered by PuthiFlow shell integration.
+  ; Remove Explorer verbs from both brands: new PuthiBook keys (normal
+  ; uninstall) and legacy PuthiFlow keys (migration/rollback leftovers).
+  DeleteRegKey HKCU "Software\Classes\*\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\PuthiBook.Integration"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avif\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avif\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avif\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.bmp\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.bmp\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.bmp\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gif\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gif\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gif\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jfif\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jfif\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jfif\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpeg\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpeg\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpeg\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpg\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpg\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpg\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.png\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.png\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.png\shell\PuthiBook.Open"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.webp\shell\PuthiBook.Combine"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.webp\shell\PuthiBook.Convert"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.webp\shell\PuthiBook.Open"
   DeleteRegKey HKCU "Software\Classes\*\shell\PuthiFlow.Combine"
   DeleteRegKey HKCU "Software\Classes\PuthiFlow.Integration"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avif\shell\PuthiFlow.Combine"

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="concept-b-title">
+  <title id="concept-b-title">PuthiBook concept B - book from above</title>
+  <!-- Diamond open book seen from above. The spine is a vertical negative
+       gutter; a V notch at the top vertex reads as the open fold. -->
+  <path fill="#2563EB" d="M31 14 L31 50 L8 36 L8 28 Z"/>
+  <path fill="#22D3EE" d="M33 14 L33 50 L56 36 L56 28 Z"/>
+  <path fill="#8B5CF6" d="M32 42 L34 44 L32 46 L30 44 Z"/>
+</svg>

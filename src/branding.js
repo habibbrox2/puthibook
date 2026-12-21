@@ -1,5 +1,5 @@
 /**
- * PuthiFlow branding + theme helpers (renderer side).
+ * PuthiBook branding + theme helpers (renderer side).
  *
  * The theme is resolved before first paint by branding-init.js (a classic
  * script in <head>); this module owns the fuller logic used by renderer.js:
@@ -8,21 +8,22 @@
  * renderer is ready.
  *
  * Brand assets (canonical, do not redraw):
- *   - assets/brand/puthiflow-mark.svg        compact placements, favicon source
- *   - assets/brand/puthiflow-logo.svg        wordmark for light surfaces
- *   - assets/brand/puthiflow-logo-dark.svg   wordmark for dark surfaces
+ *   - assets/brand/puthibook/puthibook-mark.svg        compact placements, favicon source
+ *   - assets/brand/puthibook/puthibook-wordmark-horizontal-light.svg
+ *   - assets/brand/puthibook/puthibook-wordmark-horizontal-dark.svg
  * Paths below are relative to src/index.html, where the renderer runs.
  */
 
-export const THEME_STORAGE_KEY = "puthiflow:theme";
+export const THEME_STORAGE_KEY = "puthibook:theme";
+export const LEGACY_THEME_STORAGE_KEY = "puthiflow:theme";
 export const THEMES = Object.freeze({ LIGHT: "light", DARK: "dark" });
 export const DEFAULT_THEME = THEMES.LIGHT;
 export const SPLASH_MIN_MS = 600;
 export const SPLASH_SLOW_MS = 12000;
 
-export const LIGHT_WORDMARK = "../assets/brand/puthiflow-logo.svg";
-export const DARK_WORDMARK = "../assets/brand/puthiflow-logo-dark.svg";
-export const MARK = "../assets/brand/puthiflow-mark.svg";
+export const LIGHT_WORDMARK = "../assets/brand/puthibook/puthibook-wordmark-horizontal-light.svg";
+export const DARK_WORDMARK = "../assets/brand/puthibook/puthibook-wordmark-horizontal-dark.svg";
+export const MARK = "../assets/brand/puthibook/puthibook-mark.svg";
 
 const THEME_COLORS = Object.freeze({
   light: "#06264D",
@@ -69,7 +70,15 @@ function defaultStorage() {
 export function getStoredTheme(storage = defaultStorage()) {
   try {
     const value = storage && storage.getItem(THEME_STORAGE_KEY);
-    return isTheme(value) ? value : null;
+    if (isTheme(value)) return value;
+    // Migration: read the previous key once and persist it under the new key,
+    // keeping the old entry for one release so a rollback still works.
+    const legacy = storage && storage.getItem(LEGACY_THEME_STORAGE_KEY);
+    if (isTheme(legacy)) {
+      if (storage) storage.setItem(THEME_STORAGE_KEY, legacy);
+      return legacy;
+    }
+    return null;
   } catch (_) {
     return null;
   }
@@ -128,7 +137,9 @@ export function syncThemeButton(doc, theme) {
 export function applyInitialTheme(doc, storage = defaultStorage()) {
   const view = doc.defaultView || {};
   const initial =
-    (typeof view.__puthiflowInitialTheme === "string" && view.__puthiflowInitialTheme) || null;
+    (typeof view.__puthibookInitialTheme === "string" && view.__puthibookInitialTheme) ||
+    (typeof view.__puthiflowInitialTheme === "string" && view.__puthiflowInitialTheme) ||
+    null;
   const theme = resolveTheme(
     initial || getStoredTheme(storage),
     prefersDarkColor(doc)
@@ -157,9 +168,11 @@ export function hideSplash(doc, options = {}) {
   if (!splash || splash.classList.contains("is-hidden")) return Promise.resolve(false);
 
   const view = doc.defaultView || {};
-  const startedAt = Number.isFinite(view.__puthiflowSplashStartedAt)
-    ? view.__puthiflowSplashStartedAt
-    : Date.now();
+  const startedAt = Number.isFinite(view.__puthibookSplashStartedAt)
+    ? view.__puthibookSplashStartedAt
+    : Number.isFinite(view.__puthiflowSplashStartedAt)
+      ? view.__puthiflowSplashStartedAt
+      : Date.now();
   const now = typeof options.now === "function" ? options.now : () => Date.now();
   const setTimeoutFn =
     typeof options.setTimeoutFn === "function" ? options.setTimeoutFn : setTimeout;

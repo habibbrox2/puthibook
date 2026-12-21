@@ -30,7 +30,7 @@ test("launches, is accessible, and opens the sample PDF", async () => {
 
   try {
     const window = await app.firstWindow();
-    await expect(window).toHaveTitle(/PuthiFlow/);
+    await expect(window).toHaveTitle(/PuthiBook/);
 
     // Deterministic scan: the sidebar state is persisted in localStorage, so
     // open it explicitly to include the navigation items on every machine.

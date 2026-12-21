@@ -1,4 +1,4 @@
-// PuthiFlow renderer — PDF viewer + editor built on the vendored pdf.js viewer.
+// PuthiBook renderer — PDF viewer + editor built on the vendored pdf.js viewer.
 //
 // Rendering, search and annotation editing come from pdf.js; structural edits
 // (combine, insert/replace/delete pages, image stamps) are delegated to
@@ -234,8 +234,8 @@ function markDirty(dirty = true) {
   if (el.fileName) el.fileName.classList.toggle("dirty", Boolean(dirty));
   // The main process close guard needs the same state to decide whether
   // closing the window would lose edits.
-  if (window.puthiflowApi && window.puthiflowApi.reportDirtyState) {
-    window.puthiflowApi.reportDirtyState(Boolean(dirty));
+  if (window.puthibookApi && window.puthibookApi.reportDirtyState) {
+    window.puthibookApi.reportDirtyState(Boolean(dirty));
   }
 }
 
@@ -430,9 +430,9 @@ async function openMetadataDialog() {
   openModal("metadata-modal");
   // Pre-fill the current properties so saving does not silently clear them.
   try {
-    if (window.puthiflowApi && window.puthiflowApi.getMetadata) {
+    if (window.puthibookApi && window.puthibookApi.getMetadata) {
       const bytes = await getWorkingBytes();
-      const meta = await window.puthiflowApi.getMetadata(bytes);
+      const meta = await window.puthibookApi.getMetadata(bytes);
       const fill = (id, value) => {
         const input = document.getElementById(id);
         if (input && !input.value) input.value = value || "";
@@ -640,7 +640,7 @@ function openBookmarkModal() {
 
 /** Picks a file and embeds it into the open PDF as an attachment. */
 async function chooseAndAttachFile() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || typeof api.chooseAttachment !== "function") {
     toast("File attachments are not available in this build.");
     return;
@@ -1117,7 +1117,7 @@ async function loadPdfFromArrayBuffer(arrayBuffer, name, filePath = null, option
 
 async function openPath(filePath) {
   if (!confirmDiscardChanges()) return false;
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api) {
     setStatus("File access is not available.");
     return false;
@@ -1144,7 +1144,7 @@ async function openPath(filePath) {
 }
 
 function choosePdfFiles({ multiple = false, filters } = {}) {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || !api.openFileDialog) return null;
   return api.openFileDialog({
     properties: multiple ? ["openFile", "multiSelections"] : ["openFile"],
@@ -1154,7 +1154,7 @@ function choosePdfFiles({ multiple = false, filters } = {}) {
 
 /** The Open button accepts PDFs and every supported image format. */
 function chooseOpenFiles({ multiple = true } = {}) {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || !api.openFileDialog) return null;
   return api.openFileDialog({
     properties: multiple ? ["openFile", "multiSelections"] : ["openFile"],
@@ -1163,7 +1163,7 @@ function chooseOpenFiles({ multiple = true } = {}) {
 }
 
 async function openFromFilePicker() {
-  if (window.puthiflowApi && window.puthiflowApi.openFileDialog) {
+  if (window.puthibookApi && window.puthibookApi.openFileDialog) {
     try {
       const result = await chooseOpenFiles();
       if (!result || result.canceled || !result.filePaths) return;
@@ -1204,8 +1204,8 @@ async function openSample() {
   if (!confirmDiscardChanges()) return;
   setStatus("Loading sample…");
   try {
-    if (window.puthiflowApi && window.puthiflowApi.getSamplePdf) {
-      const data = await window.puthiflowApi.getSamplePdf();
+    if (window.puthibookApi && window.puthibookApi.getSamplePdf) {
+      const data = await window.puthibookApi.getSamplePdf();
       const bytes = bytesFromIpc(data);
       await loadPdfFromArrayBuffer(bytes, (data && data.name) || "sample.pdf", null);
       closeSidebar();
@@ -1292,8 +1292,8 @@ async function saveToDialog() {
   showBusy("Preparing PDF…");
   try {
     const bytes = await getWorkingBytes();
-    if (window.puthiflowApi && window.puthiflowApi.savePdf) {
-      const result = await window.puthiflowApi.savePdf(defaultPath, bytes);
+    if (window.puthibookApi && window.puthibookApi.savePdf) {
+      const result = await window.puthibookApi.savePdf(defaultPath, bytes);
       if (!result || result.canceled) {
         setStatus("Save canceled");
         return false;
@@ -1494,8 +1494,8 @@ async function exportFormJson() {
     const text = JSON.stringify(json, null, 2);
     const defaultPath = `${baseName()}-form-data.json`;
 
-    if (window.puthiflowApi && window.puthiflowApi.saveJson) {
-      const saved = await window.puthiflowApi.saveJson(defaultPath, text);
+    if (window.puthibookApi && window.puthibookApi.saveJson) {
+      const saved = await window.puthibookApi.saveJson(defaultPath, text);
       if (saved && !saved.canceled) {
         setStatus(`Exported form data: ${saved.filePath || defaultPath}`);
         toast(`Exported ${saved.filePath || defaultPath}`);
@@ -1614,7 +1614,7 @@ function ocrSelectedLangs() {
 
 async function runDocumentOcr() {
   if (!state.pdfDoc) return;
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || typeof api.runOCR !== "function") {
     toast("OCR is not available in this build.");
     return;
@@ -1988,7 +1988,7 @@ async function combinePdfs() {
   const result = await choosePdfFiles({ multiple: true });
   if (!result || result.canceled || !result.filePaths || !result.filePaths.length) return;
 
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   showBusy("Reading PDFs…");
   try {
     const extras = [];
@@ -2030,7 +2030,7 @@ async function insertPages() {
   showBusy("Reading PDF…");
   let inserted;
   try {
-    const data = await window.puthiflowApi.readFileBuffer(result.filePaths[0]);
+    const data = await window.puthibookApi.readFileBuffer(result.filePaths[0]);
     inserted = bytesFromIpc(data);
   } catch (err) {
     hideBusy();
@@ -2068,7 +2068,7 @@ async function replaceCurrentPage() {
   showBusy("Reading PDF…");
   let replacement;
   try {
-    const data = await window.puthiflowApi.readFileBuffer(result.filePaths[0]);
+    const data = await window.puthibookApi.readFileBuffer(result.filePaths[0]);
     replacement = bytesFromIpc(data);
   } catch (err) {
     hideBusy();
@@ -2164,7 +2164,7 @@ async function renderPageToCanvas(pageNumber, scale = 2) {
 
 async function exportCurrentPageImage() {
   if (!state.pdfDoc) return;
-  if (!window.puthiflowApi || !window.puthiflowApi.saveImage) {
+  if (!window.puthibookApi || !window.puthibookApi.saveImage) {
     toast("Image export is not available.");
     return;
   }
@@ -2173,7 +2173,7 @@ async function exportCurrentPageImage() {
   try {
     const canvas = await renderPageToCanvas(pageNumber, 2);
     const bytes = await canvasToPngBytes(canvas);
-    const result = await window.puthiflowApi.saveImage(
+    const result = await window.puthibookApi.saveImage(
       `${baseName()}-page-${pageNumber}.png`,
       bytes
     );
@@ -2194,7 +2194,7 @@ async function exportCurrentPageImage() {
 
 async function exportAllPagesImages() {
   if (!state.pdfDoc) return;
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || !api.chooseDirectory || !api.saveImages) {
     toast("Image export is not available.");
     return;
@@ -2343,7 +2343,7 @@ async function showConvertedPdf(pdfBytes, docName, imageCount) {
 
 async function openImagesAsPdf(filePaths) {
   if (!confirmDiscardChanges()) return false;
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   const picked = (filePaths || []).filter(Boolean);
   if (!picked.length) return false;
   if (!api || !api.readImageBuffer) {
@@ -2353,7 +2353,7 @@ async function openImagesAsPdf(filePaths) {
 
   const unsupported = picked.find((path) => UNSUPPORTED_IMAGE_RE.test(String(path)));
   if (unsupported) {
-    const message = `${fileLabel(unsupported)} is a format PuthiFlow cannot decode. Save it as JPG or PNG first.`;
+    const message = `${fileLabel(unsupported)} is a format PuthiBook cannot decode. Save it as JPG or PNG first.`;
     setStatus(message);
     toast(message);
     return false;
@@ -2392,7 +2392,7 @@ async function openImagesAsPdf(filePaths) {
  */
 async function combineSelection(filePaths) {
   if (!confirmDiscardChanges()) return false;
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   const selected = (filePaths || []).filter(Boolean);
   if (!selected.length) return false;
 
@@ -2524,7 +2524,7 @@ async function convertDroppedImages(files) {
 }
 
 async function convertImagesToPdf() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   closeAllMenus();
   if (!api || !api.openFileDialog) {
     el.imagePicker.value = "";
@@ -2581,7 +2581,7 @@ async function startImageStamp() {
   cancelStampEditor({ silent: true });
   clearPendingStampPlacement();
   stopTextDetection({ silent: true });
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
 
   let entries = [];
   let busy = false;
@@ -4198,7 +4198,7 @@ const UPDATE_TITLES = {
   available: "Update available",
   downloading: "Downloading update",
   downloaded: "Ready to install",
-  "up-to-date": "PuthiFlow is up to date",
+  "up-to-date": "PuthiBook is up to date",
   error: "Update error",
 };
 
@@ -4301,7 +4301,7 @@ function renderUpdateState(next) {
 }
 
 async function checkForUpdates() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || !api.checkForUpdates) {
     toast("Updates are not available in this build.");
     return;
@@ -4322,7 +4322,7 @@ async function checkForUpdates() {
 }
 
 async function handleUpdateAction() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api) return;
   const status = updatePanelState.status;
   try {
@@ -4337,7 +4337,7 @@ async function handleUpdateAction() {
     } else if (status === "downloaded") {
       if (el.updateAction) el.updateAction.disabled = true;
       if (el.updateMessage) {
-        el.updateMessage.textContent = "Restarting PuthiFlow to install the update…";
+        el.updateMessage.textContent = "Restarting PuthiBook to install the update…";
       }
       renderUpdateState(await api.installUpdate());
     } else if (status === "disabled") {
@@ -4357,7 +4357,7 @@ async function handleUpdateAction() {
 }
 
 async function initUpdater() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || !api.getUpdateStatus) return;
   if (api.onUpdateEvent) api.onUpdateEvent((state) => renderUpdateState(state));
   try {
@@ -5288,7 +5288,7 @@ function applyShellUi(enabled) {
 }
 
 async function initShellIntegration() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!el.sideShell) return;
   if (!api || !api.getShellIntegration) {
     el.sideShell.disabled = true;
@@ -5309,7 +5309,7 @@ async function initShellIntegration() {
 }
 
 async function toggleShellIntegration() {
-  const api = window.puthiflowApi;
+  const api = window.puthibookApi;
   if (!api || !api.setShellIntegration || !el.sideShell) return;
 
   const next = !state.shellEnabled;
@@ -5329,8 +5329,8 @@ async function toggleShellIntegration() {
     }
     toast(
       result.enabled
-        ? "PuthiFlow added to the Windows right-click menu."
-        : "PuthiFlow removed from the right-click menu."
+        ? "PuthiBook added to the Windows right-click menu."
+        : "PuthiBook removed from the right-click menu."
     );
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
@@ -5354,11 +5354,11 @@ async function init() {
   setWorkspaceMode(MODE_VIEW);
 
   // The main process may ask for a save while deciding whether to close.
-  if (window.puthiflowApi && window.puthiflowApi.onRequestSave) {
-    window.puthiflowApi.onRequestSave(async () => {
+  if (window.puthibookApi && window.puthibookApi.onRequestSave) {
+    window.puthibookApi.onRequestSave(async () => {
       const saved = await savePdf();
-      if (window.puthiflowApi.reportSaveFinished) {
-        window.puthiflowApi.reportSaveFinished({ saved: Boolean(saved) });
+      if (window.puthibookApi.reportSaveFinished) {
+        window.puthibookApi.reportSaveFinished({ saved: Boolean(saved) });
       }
     });
   }
@@ -5374,14 +5374,14 @@ async function init() {
 
   // Register the OS hand-off listener first, then pull anything Windows passed
   // on launch — this closes the ready-to-show race that used to drop the file.
-  if (window.puthiflowApi && window.puthiflowApi.onOpenFiles) {
-    window.puthiflowApi.onOpenFiles((launch) => {
+  if (window.puthibookApi && window.puthibookApi.onOpenFiles) {
+    window.puthibookApi.onOpenFiles((launch) => {
       handleOsLaunch(launch);
     });
   }
-  if (window.puthiflowApi && window.puthiflowApi.getPendingFile) {
+  if (window.puthibookApi && window.puthibookApi.getPendingFile) {
     try {
-      const pending = await window.puthiflowApi.getPendingFile();
+      const pending = await window.puthibookApi.getPendingFile();
       if (pending) await handleOsLaunch(pending);
     } catch (err) {
       console.warn("Could not read the pending file:", err);

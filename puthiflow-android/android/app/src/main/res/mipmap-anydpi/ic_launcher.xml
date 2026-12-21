@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PuthiFlow's own icon (assets/app-icon/puthiflow/puthiflow-mark-512.png, copied in by the build as
-     drawable/ic_launcher_tile): the tile inset to the 72 dp a launcher shows, on its indigo. -->
+<!-- PuthiBook adaptive launcher icon: the open-book foreground layer over the
+     flat deep-navy field (color defined in values/themes.xml). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
-    <foreground>
-        <inset
-            android:drawable="@drawable/ic_launcher_tile"
-            android:inset="18dp" />
-    </foreground>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
 </adaptive-icon>

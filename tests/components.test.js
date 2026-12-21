@@ -71,7 +71,7 @@ describe("Toolbar", () => {
   });
 
   test("opens the native dialog and shows the selected path", async () => {
-    window.puthiflowApi = {
+    window.puthibookApi = {
       openFileDialog: jest.fn(async () => ({
         canceled: false,
         filePaths: ["C:\\docs\\report.pdf"],
@@ -87,12 +87,12 @@ describe("Toolbar", () => {
       button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
     });
 
-    expect(window.puthiflowApi.openFileDialog).toHaveBeenCalledTimes(1);
+    expect(window.puthibookApi.openFileDialog).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain("C:\\docs\\report.pdf");
   });
 
   test("stays unchanged when the dialog is cancelled", async () => {
-    window.puthiflowApi = {
+    window.puthibookApi = {
       openFileDialog: jest.fn(async () => ({ canceled: true, filePaths: [] })),
     };
 
@@ -112,7 +112,7 @@ describe("Toolbar", () => {
     const failing = jest.fn(async () => {
       throw new Error("dialog exploded");
     });
-    window.puthiflowApi = { openFileDialog: failing };
+    window.puthibookApi = { openFileDialog: failing };
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
 
     await act(async () => {

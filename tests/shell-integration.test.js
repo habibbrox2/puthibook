@@ -10,6 +10,10 @@ const {
   SHELL_VERBS,
   buildPlan,
   buildCommand,
+  buildLegacyCleanupPlan,
+  removeLegacyIntegration,
+  LEGACY_VERB_IDS,
+  LEGACY_MARKER_KEY,
   applyPlan,
   removePlan,
   planMatches,
@@ -40,9 +44,9 @@ function rootsFor(planOps, id) {
 describe("plugin surface", () => {
   test("declares the two visible menu items plus the Shift-only open verb", () => {
     expect(SHELL_VERBS.map((verb) => verb.label)).toEqual([
-      "Convert to PuthiFlow PDF",
-      "Combine files in PuthiFlow…",
-      "Open in PuthiFlow",
+      "Convert to PuthiBook PDF",
+      "Combine files in PuthiBook…",
+      "Open in PuthiBook",
     ]);
     expect(new Set(SHELL_VERBS.map((verb) => verb.id)).size).toBe(3);
     expect(SHELL_VERBS.map((verb) => verb.flag)).toEqual([
@@ -60,6 +64,28 @@ describe("plugin surface", () => {
 
   test("reports platform support honestly", () => {
     expect(isSupported()).toBe(process.platform === "win32");
+  });
+});
+
+describe("legacy PuthiFlow cleanup", () => {
+  test("builds old verb roots and the old marker key", () => {
+    const keys = buildLegacyCleanupPlan(EXTENSIONS);
+    for (const id of LEGACY_VERB_IDS) {
+      expect(keys.some((key) => key.includes(`\\shell\\${id}`))).toBe(true);
+    }
+    expect(keys).toContain(LEGACY_MARKER_KEY);
+    expect(keys.every((key) => key.startsWith("HKCU\\Software\\Classes\\"))).toBe(true);
+  });
+
+  test("deletes every legacy key and tolerates missing ones", () => {
+    const calls = [];
+    const execFileSync = (cmd, args) => {
+      calls.push([cmd, args]);
+      throw new Error("key not found"); // absent keys must be ignored
+    };
+    expect(removeLegacyIntegration(EXTENSIONS, { execFileSync })).toBe(true);
+    expect(calls).toHaveLength(buildLegacyCleanupPlan(EXTENSIONS).length);
+    expect(calls.every(([cmd, args]) => cmd === "reg.exe" && args[0] === "delete")).toBe(true);
   });
 });
 
@@ -94,35 +120,35 @@ describe("buildPlan", () => {
       expect(
         opFor(
           ops,
-          `HKCU\\Software\\Classes\\SystemFileAssociations\\.${extension}\\shell\\PuthiFlow.Convert\\command`,
+          `HKCU\\Software\\Classes\\SystemFileAssociations\\.${extension}\\shell\\PuthiBook.Convert\\command`,
           ""
         ).data
       ).toBe(`"${EXE}" --convert-images "%1"`);
-      expect(opFor(ops, `HKCU\\Software\\Classes\\SystemFileAssociations\\.${extension}\\shell\\PuthiFlow.Convert`, "MUIVerb").data).toBe(
-        "Convert to PuthiFlow PDF"
+      expect(opFor(ops, `HKCU\\Software\\Classes\\SystemFileAssociations\\.${extension}\\shell\\PuthiBook.Convert`, "MUIVerb").data).toBe(
+        "Convert to PuthiBook PDF"
       );
     }
-    expect(rootsFor(ops, "PuthiFlow.Convert")).toHaveLength(EXTENSIONS.length);
+    expect(rootsFor(ops, "PuthiBook.Convert")).toHaveLength(EXTENSIONS.length);
   });
 
   test("Combine sits next to Convert on images and also covers PDFs and any file", () => {
     const ops = plan();
-    const combineRoots = rootsFor(ops, "PuthiFlow.Combine");
+    const combineRoots = rootsFor(ops, "PuthiBook.Combine");
     // images + .pdf + "*"
     expect(combineRoots).toHaveLength(EXTENSIONS.length + 2);
-    expect(combineRoots.some((key) => key.endsWith("Classes\\*\\shell\\PuthiFlow.Combine"))).toBe(
+    expect(combineRoots.some((key) => key.endsWith("Classes\\*\\shell\\PuthiBook.Combine"))).toBe(
       true
     );
     expect(combineRoots.some((key) => key.includes("SystemFileAssociations\\.png\\"))).toBe(true);
     expect(combineRoots.some((key) => key.includes("SystemFileAssociations\\.pdf\\"))).toBe(true);
-    expect(opFor(ops, "HKCU\\Software\\Classes\\*\\shell\\PuthiFlow.Combine", "MUIVerb").data).toBe(
-      "Combine files in PuthiFlow…"
+    expect(opFor(ops, "HKCU\\Software\\Classes\\*\\shell\\PuthiBook.Combine", "MUIVerb").data).toBe(
+      "Combine files in PuthiBook…"
     );
   });
 
   test("Open is registered for PDF and images but marked Extended", () => {
     const ops = plan();
-    const openRoots = rootsFor(ops, "PuthiFlow.Open");
+    const openRoots = rootsFor(ops, "PuthiBook.Open");
     expect(openRoots).toHaveLength(EXTENSIONS.length + 1);
     for (const root of openRoots) {
       const extended = opFor(ops, root, "Extended");
@@ -132,7 +158,7 @@ describe("buildPlan", () => {
       expect(opFor(ops, `${root}\\command`, "").data).toBe(`"${EXE}" --open "%1"`);
     }
     // The visible pair must never carry the Extended marker.
-    for (const id of ["PuthiFlow.Convert", "PuthiFlow.Combine"]) {
+    for (const id of ["PuthiBook.Convert", "PuthiBook.Combine"]) {
       for (const root of rootsFor(ops, id)) {
         expect(opFor(ops, root, "Extended")).toBeUndefined();
       }
@@ -156,7 +182,7 @@ describe("buildPlan", () => {
 
   test("stamps a version marker so installed copies repair label changes", () => {
     const ops = plan();
-    const marker = opFor(ops, "HKCU\\Software\\Classes\\PuthiFlow.Integration", "Version");
+    const marker = opFor(ops, "HKCU\\Software\\Classes\\PuthiBook.Integration", "Version");
     expect(marker).toBeTruthy();
     expect(marker.data).toBe(PLAN_VERSION);
     expect(PLAN_VERSION).toMatch(/^\d+$/);
@@ -304,16 +330,19 @@ describe("NSIS uninstall", () => {
 
   test("removes exactly the keys shell-integration registers", () => {
     const nsh = readFileSync(join(__dirname, "..", "build", "installer.nsh"), "utf8");
-    const pattern = /DeleteRegKey HKCU "([^"]*PuthiFlow\.[^"]+)"/g;
+    // Uninstall cleanup must live in customUnInstall; customInstall must not
+    // delete the very verbs the app registers at runtime.
+    const uninstall = nsh.split("!macro customUnInstall")[1].split("!macroend")[0];
+    const pattern = /DeleteRegKey HKCU "([^"]*PuthiBook\.[^"]+)"/g;
     const keys = [];
     let match;
-    while ((match = pattern.exec(nsh)) !== null) {
+    while ((match = pattern.exec(uninstall)) !== null) {
       keys.push(`HKCU\\${match[1]}`);
     }
     // Only the keys owned by shell-integration; the PDF ProgID and the
     // Applications entry are legacy customInstall keys with their own cleanup.
     const ours = keys
-      .filter((key) => /PuthiFlow\.(Open|Convert|Combine|Integration)$/.test(key))
+      .filter((key) => /PuthiBook\.(Open|Convert|Combine|Integration)$/.test(key))
       .sort();
 
     const registered = planRoots(
@@ -321,6 +350,15 @@ describe("NSIS uninstall", () => {
     );
 
     expect(ours).toEqual(registered);
+  });
+
+  test("keeps legacy PuthiFlow keys too, for upgrade and rollback cleanup", () => {
+    const nsh = readFileSync(join(__dirname, "..", "build", "installer.nsh"), "utf8");
+    const uninstall = nsh.split("!macro customUnInstall")[1].split("!macroend")[0];
+    expect(uninstall).toMatch(/DeleteRegKey HKCU "Software\\Classes\\PuthiFlow.Integration"/);
+    expect(uninstall).toMatch(/DeleteRegKey HKCU "Software\\Classes\\PuthiBook.Integration"/);
+    expect(uninstall).toMatch(/shell\\PuthiFlow.Convert/);
+    expect(uninstall).toMatch(/shell\\PuthiBook.Convert/);
   });
 
   test("app registration uses the same extension list", () => {

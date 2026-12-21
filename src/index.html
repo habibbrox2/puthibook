@@ -7,12 +7,12 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>PuthiFlow — Your Documents. Your Flow.</title>
-    <link rel="icon" type="image/svg+xml" href="../assets/brand/puthiflow-mark.svg" />
+    <title>PuthiBook — Read. Create. Organize.</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/brand/puthibook/puthibook-mark.svg" />
     <link rel="stylesheet" href="./vendor/pdfjs/web/pdf_viewer.css" />
     <style>
       :root {
-        /* PuthiFlow Brand Palette v2.0 — Core Colors */
+        /* PuthiBook Brand Palette v2.0 — Core Colors */
         --brand-indigo-900: #06142E;
         --brand-indigo-800: #0F1F4A;
         --brand-indigo-600: #1E3A6E;
@@ -63,6 +63,7 @@
         --pf-radius-lg: 8px;
         --pf-shadow-ambient: 0 1px 3px rgba(6, 20, 46, 0.08);
         --pf-shadow-focus: 0 0 0 3px var(--brand-blue-500);
+        --focus: #8B5CF6;
         --pf-font-scale: 1.2;
         --pf-ease: cubic-bezier(0.4, 0, 0.2, 1);
         --pf-duration-fast: 150ms;
@@ -128,6 +129,57 @@
           --shadow-2: 0 12px 28px rgba(0, 0, 0, 0.4);
           color-scheme: dark;
         }
+      }
+      /* Manual theme (branding.js sets <html data-theme>) wins over the OS
+         media query above, so the light/dark toggle works on any OS setting. */
+      :root[data-theme="dark"] {
+        --pf-neutral-bg: var(--brand-indigo-900);
+        --pf-primary-accent: var(--brand-blue-500);
+        --pf-primary-text: var(--brand-blue-500);
+        --pf-text-primary: var(--brand-white);
+        --pf-text-secondary: var(--brand-slate-300);
+        --pf-success: var(--success-dark);
+        --pf-error: var(--danger-dark);
+        --pf-warning: var(--warning-dark);
+        --pf-info: var(--info-dark);
+        --pf-shadow-ambient: 0 1px 3px rgba(0, 0, 0, 0.3);
+        --pf-shadow-focus: 0 0 0 3px var(--brand-blue-500);
+        --pf-surface: var(--brand-indigo-800);
+        --pf-surface-2: var(--brand-indigo-600);
+        --pf-line: var(--brand-indigo-600);
+        --pf-text: var(--brand-white);
+        --surface: var(--pf-surface);
+        --surface-2: var(--pf-surface-2);
+        --line: var(--pf-line);
+        --text: var(--pf-text);
+        --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.3);
+        --shadow-2: 0 12px 28px rgba(0, 0, 0, 0.4);
+        color-scheme: dark;
+      }
+      :root[data-theme="light"] {
+        --pf-neutral-bg: var(--brand-slate-50);
+        --pf-primary-accent: var(--brand-blue-500);
+        --pf-primary-text: #0369A1;
+        --pf-primary-solid: #0369A1;
+        --pf-text-primary: var(--brand-slate-700);
+        --pf-text-secondary: var(--brand-slate-500);
+        --pf-success: var(--success);
+        --pf-error: var(--danger);
+        --pf-warning: var(--warning);
+        --pf-info: var(--info);
+        --pf-shadow-ambient: 0 1px 3px rgba(6, 20, 46, 0.08);
+        --pf-shadow-focus: 0 0 0 3px var(--brand-blue-500);
+        --pf-surface: var(--brand-white);
+        --pf-surface-2: var(--brand-slate-100);
+        --pf-line: var(--brand-border);
+        --pf-text: var(--brand-slate-700);
+        --surface: var(--pf-surface);
+        --surface-2: var(--pf-surface-2);
+        --line: var(--pf-line);
+        --text: var(--pf-text);
+        --shadow-1: 0 1px 2px rgba(16, 32, 52, 0.08);
+        --shadow-2: 0 12px 28px rgba(16, 32, 52, 0.16);
+        color-scheme: light;
       }
       * {
         box-sizing: border-box;
@@ -421,7 +473,7 @@
         border-top: 1px solid var(--pf-line);
         font-size: 11px;
         color: var(--pf-text-secondary);
-        background: #fff;
+        background: var(--surface);
         line-height: 1.55;
       }
       #sidebar-scrim {
@@ -652,7 +704,7 @@
         padding: 2px;
         border: 1px solid var(--pf-line);
         border-radius: 6px;
-        background: #fff;
+        background: var(--surface);
       }
       .text-style-value {
         min-width: 24px;
@@ -671,7 +723,7 @@
         min-height: 34px;
         padding: 7px 10px;
         border-radius: 9px;
-        background: #fff;
+        background: var(--surface);
         border: 1px solid var(--pf-line);
         color: var(--pf-text-primary);
         font-size: 12px;
@@ -1147,7 +1199,7 @@
         padding: 0 10px;
         font-size: 12px;
         font-family: inherit;
-        background: #fff;
+        background: var(--surface);
         color: var(--text);
       }
       #search-input:focus {
@@ -1171,7 +1223,7 @@
         font-size: 12px;
         font-weight: 600;
         color: var(--pf-text-primary);
-        background: #fff;
+        background: var(--surface);
       }
       #page-input:disabled {
         opacity: 0.55;
@@ -1187,7 +1239,7 @@
         border-radius: 8px;
         padding: 0 8px;
         font-size: 12px;
-        background: #fff;
+        background: var(--surface);
         color: var(--text);
         max-width: 172px;
       }
@@ -1434,7 +1486,7 @@
         right: 18px;
         bottom: 52px;
         width: min(360px, calc(100vw - 32px));
-        background: #fff;
+        background: var(--surface);
         border: 1px solid var(--line);
         border-radius: 14px;
         box-shadow: var(--shadow-2);
@@ -1595,7 +1647,7 @@
         border-radius: 8px;
         padding: 0 10px;
         font-size: 13px;
-        background: #fff;
+        background: var(--surface);
         color: var(--text);
       }
       .modal-field input[type="color"] {
@@ -1867,7 +1919,7 @@
         padding: 2px;
         border: 1px solid var(--pf-line);
         border-radius: 8px;
-        background: #fff;
+        background: var(--surface);
       }
       .text-style-label {
         font-size: 12px;
@@ -1914,7 +1966,7 @@
       .modal-actions {
         position: sticky;
         bottom: 0;
-        background: #fff;
+        background: var(--surface);
         padding: 12px 16px;
         border-top: 1px solid var(--pf-line);
         display: flex;
@@ -2046,7 +2098,7 @@
       }
       .empty-logo {
         display: block;
-        width: min(320px, 82%);
+        width: min(120px, 45%);
         height: auto;
         margin: 0 auto 14px;
       }
@@ -2237,6 +2289,37 @@
           padding: 10px;
         }
       }
+      /* ---------- Stage B: calm Fluent-informed polish ---------- */
+      /* Consistent elevation and hover feedback for interactive chrome. */
+      .tool-group,
+      .editor-tool-grid .tool-btn,
+      .form-actions .form-btn,
+      .thumbnail-item {
+        transition: background var(--pf-duration-fast) var(--pf-ease),
+          border-color var(--pf-duration-fast) var(--pf-ease),
+          box-shadow var(--pf-duration-fast) var(--pf-ease),
+          transform var(--pf-duration-fast) var(--pf-ease);
+      }
+      .tool-group:hover,
+      .empty-card:hover {
+        box-shadow: var(--shadow-2);
+      }
+      .empty-card {
+        border-radius: var(--radius-lg);
+      }
+      /* Strong, consistent focus ring on every remaining focusable surface. */
+      .form-field-item:focus-visible,
+      .choice-option:focus-visible,
+      .editor-tool-grid .tool-btn:focus-visible,
+      .form-actions .form-btn:focus-visible,
+      .thumbnail-item:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      /* Status text stays legible when a long path is shown. */
+      #status-text {
+        max-width: 45%;
+      }
       @media (prefers-reduced-motion: reduce) {
         *,
         *::before,
@@ -2327,10 +2410,10 @@
           <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-menu"></use></svg>
         </button>
         <div class="brand">
-          <img src="../assets/brand/puthiflow-mark.svg" alt="" />
+          <img src="../assets/brand/puthibook/puthibook-mark.svg" alt="" />
           <div class="brand-text">
-            <span class="name">PuthiFlow</span>
-            <span class="tag">Your Documents. Your Flow.</span>
+            <span class="name">PuthiBook</span>
+            <span class="tag">Read. Create. Organize.</span>
           </div>
         </div>
         <div class="topbar-actions">
@@ -2475,13 +2558,13 @@
               id="side-shell"
               type="button"
               aria-pressed="false"
-              title="Add PuthiFlow to the right-click menu in File Explorer"
+              title="Add PuthiBook to the right-click menu in File Explorer"
             >
               <svg class="si-ico" aria-hidden="true" focusable="false"><use href="#pf-pointer"></use></svg><span class="si-label" id="side-shell-label">Right-click menu: off</span>
             </button>
           </div>
           <div class="sidebar-footer">
-            <strong class="sidebar-brand">PuthiFlow</strong><br />
+            <strong class="sidebar-brand">PuthiBook</strong><br />
             Secure local PDF viewer &amp; editor.<br />
             Forms, text, draw, highlight, signature, search.<br />
             Unicode/Bangla font support.
@@ -2567,10 +2650,10 @@
               <div class="empty-card">
                 <img
                   class="empty-logo"
-                  src="../assets/brand/puthiflow-logo-animated.svg"
-                  alt="PuthiFlow — Your Documents. Your Flow."
-                  width="320"
-                  height="86"
+                  src="../assets/brand/puthibook/puthibook-mark.svg"
+                  alt="PuthiBook"
+                  width="120"
+                  height="120"
                   decoding="async"
                 />
                 <h2>Open a PDF or an image</h2>

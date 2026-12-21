@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="concept-d-title">
+  <title id="concept-d-title">PuthiBook concept D - fanned stack</title>
+  <!-- Three page slabs seen edge-on, fanned. Back slab dark blue, middle cyan,
+       front bright blue with a folded corner triangle as negative space. -->
+  <path fill="#1E40AF" d="M12 42 L42 34 L54 38 L24 46 Z"/>
+  <path fill="#22D3EE" d="M12 34 L42 26 L54 30 L24 38 Z"/>
+  <path fill="#3B82F6" d="M12 26 L42 18 L50 20.5 L50 26 L42 28.5 L12 36.5 Z"/>
+  <path fill="#0B1B3A" d="M42 18 L50 20.5 L50 26 L42 28.5 Z"/>
+  <path fill="#8B5CF6" d="M24 12 L30 13.6 L24 15.2 Z"/>
+</svg>
