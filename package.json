@@ -89,10 +89,10 @@
       }
     ],
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "allowToChangeInstallationDirectory": false,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": false,
       "shortcutName": "PuthiBook",
       "license": "docs/branding/PUTHIBOOK_BRAND_GUIDELINES.md",
       "artifactName": "PuthiBook-Setup-${version}.exe",
