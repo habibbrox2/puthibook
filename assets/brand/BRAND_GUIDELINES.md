@@ -202,7 +202,7 @@ The mark represents an open manuscript (পুথি) with flowing pages — sym
 
 ### Electron App
 - `BrowserWindow` icon: `assets/brand/puthiflow.ico`
-- Forge packager: `forge.config.js` → icon
+- Electron Builder (Windows): `package.json` → `build.win.icon`
 - electron-builder: `package.json` → `build.win.icon`
 - Installer/uninstaller icons configured
 

@@ -21,7 +21,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: puthibook-production-release
@@ -52,8 +52,12 @@ jobs:
   prepare-release:
     name: Create or resume workflow-controlled release branch and tag
     needs: validate-source
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
@@ -66,6 +70,12 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure git credentials
+        run: gh auth setup-git
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -134,7 +144,7 @@ jobs:
 
           write_android_version() {
             local version="$1"
-            local file="puthiflow-android/android/gradle.properties"
+            local file="android/android/gradle.properties"
             local code
             if [[ ! -f "$file" ]]; then
               echo "::error::Missing $file; cannot align Android release version."
@@ -178,8 +188,8 @@ jobs:
               exit 1
             fi
 
-            EXISTING_GRADLE_VERSION="$(git show "$RELEASE_SHA:puthiflow-android/android/gradle.properties" | sed -n 's/^pdfcraft\.version=//p' | head -n 1)"
-            EXISTING_GRADLE_CODE="$(git show "$RELEASE_SHA:puthiflow-android/android/gradle.properties" | sed -n 's/^pdfcraft\.versionCode=//p' | head -n 1)"
+            EXISTING_GRADLE_VERSION="$(git show "$RELEASE_SHA:android/android/gradle.properties" | sed -n 's/^pdfcraft\.version=//p' | head -n 1)"
+            EXISTING_GRADLE_CODE="$(git show "$RELEASE_SHA:android/android/gradle.properties" | sed -n 's/^pdfcraft\.versionCode=//p' | head -n 1)"
             EXPECTED_ANDROID_CODE="$(android_version_code "$VERSION")"
             if [[ "$EXISTING_GRADLE_VERSION" != "$VERSION" || "$EXISTING_GRADLE_CODE" != "$EXPECTED_ANDROID_CODE" ]]; then
               echo "::error::Existing $RELEASE_BRANCH has mismatched Android version metadata (pdfcraft.version=$EXISTING_GRADLE_VERSION, pdfcraft.versionCode=$EXISTING_GRADLE_CODE)."
@@ -221,7 +231,7 @@ jobs:
                 write_android_version "$VERSION"
                 git config user.name "github-actions[bot]"
                 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                git add package.json package-lock.json puthiflow-android/android/gradle.properties
+                git add package.json package-lock.json android/android/gradle.properties
                 git commit -m "chore(release): $TAG"
                 RELEASE_SHA="$(git rev-parse HEAD)"
                 git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -243,7 +253,7 @@ jobs:
             write_android_version "$VERSION"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json puthiflow-android/android/gradle.properties
+            git add package.json package-lock.json android/android/gradle.properties
             git commit -m "chore(release): $TAG"
             RELEASE_SHA="$(git rev-parse HEAD)"
             git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -274,9 +284,109 @@ jobs:
             echo "- Commit: $RELEASE_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  lint:
+    name: Lint desktop sources
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify checked-out release source
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
+      - name: Run lint
+        run: npm run lint
+
+  test:
+    name: Jest and engine verification
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify checked-out release source
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
+      - name: Run Jest
+        run: npm test -- --runInBand
+      - name: Verify PDF engines and OCR text layer
+        run: |
+          node scripts/pdf-verify.mjs
+          node scripts/pdf-ops-verify.mjs
+          node scripts/ocr-text-layer-check.mjs
+
+  e2e-windows:
+    name: Windows Playwright E2E
+    needs: prepare-release
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify checked-out release source
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
+      - name: Run Electron end-to-end and accessibility tests
+        run: npm run test:e2e
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puthibook-release-e2e-artifacts
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   build-portable:
     name: Build Windows portable ZIP
-    needs: prepare-release
+    needs: [prepare-release, lint, test, e2e-windows]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -284,6 +394,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
 
       - name: Verify checked-out release source
         shell: pwsh
@@ -324,7 +435,7 @@ jobs:
 
   build-installer:
     name: Build Windows NSIS installer and updater metadata
-    needs: prepare-release
+    needs: [prepare-release, lint, test, e2e-windows]
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -332,6 +443,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
 
       - name: Verify checked-out release source
         shell: pwsh
@@ -392,7 +504,7 @@ jobs:
 
   build-android:
     name: Build Android release APKs
-    needs: prepare-release
+    needs: [prepare-release, lint, test, e2e-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -425,7 +537,7 @@ jobs:
           EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           set -euo pipefail
-          listed="$(sed -n 's/^pdfcraft\.version=//p' puthiflow-android/android/gradle.properties)"
+          listed="$(sed -n 's/^pdfcraft\.version=//p' android/android/gradle.properties)"
           if [[ "$listed" != "$EXPECTED_VERSION" ]]; then
             echo "::error::gradle.properties says pdfcraft.version=$listed but the release version is $EXPECTED_VERSION"
             exit 1
@@ -439,17 +551,17 @@ jobs:
 
       # the Rust release and targets rust-toolchain.toml names
       - name: Install Rust
-        working-directory: puthiflow-android/android
+        working-directory: android/android
         run: rustup toolchain install
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: puthiflow-android -> target
+          workspaces: android -> target
           key: release-android
 
       - name: Install cargo-ndk and Android NDK
-        working-directory: puthiflow-android/android
+        working-directory: android/android
         run: |
           cargo install cargo-ndk --version 4.1.2 --locked
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" >/dev/null
@@ -470,7 +582,7 @@ jobs:
       # one APK per ABI: 64-bit ARM for most phones (puthibook-android-<version>.apk),
       # 32-bit ARM for older and low-end ones (puthibook-android-<version>-armeabi-v7a.apk)
       - name: Build signed release APKs
-        working-directory: puthiflow-android/android
+        working-directory: android/android
         env:
           VERSION: ${{ needs.prepare-release.outputs.version }}
           PDFCRAFT_KEYSTORE_PASSWORD: ${{ secrets.PDFCRAFT_KEYSTORE_PASSWORD }}
@@ -518,9 +630,108 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
 
+  installer-smoke:
+    name: Installer smoke and upgrade test
+    permissions:
+      contents: read
+    needs: [prepare-release, build-installer, lint, test, e2e-windows]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: puthibook-installer
+          path: installer-smoke-assets
+
+      - name: Locate previous release installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $previous = ''
+          $foundCandidate = $false
+          $releasesJson = gh api --paginate "repos/${{ github.repository }}/releases?per_page=100"
+          if ($LASTEXITCODE -ne 0 -or -not $releasesJson) { throw "Failed to list releases." }
+          $releases = $releasesJson | ConvertFrom-Json
+          $candidates = @($releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -ne $env:TARGET_TAG })
+          foreach ($candidate in $candidates) {
+            $foundCandidate = $true
+            $encodedTag = [System.Uri]::EscapeDataString($candidate.tag_name)
+            $detailJson = gh api "repos/${{ github.repository }}/releases/tags/$encodedTag"
+            if ($LASTEXITCODE -ne 0 -or -not $detailJson) { throw "Failed to load release $($candidate.tag_name)." }
+            $detail = $detailJson | ConvertFrom-Json
+            $asset = @($detail.assets | Where-Object { $_.name -match '^PuthiBook-Setup-.*\.exe$' -and $_.state -eq 'uploaded' })[0]
+            if (-not $asset) { continue }
+            if (-not $asset.digest) { throw "Release asset $($asset.name) has no digest recorded; cannot verify the previous installer." }
+            if ($asset.digest -notmatch '^(?i:sha256):([0-9a-f]{64})$') { throw "Release asset $($asset.name) has an invalid digest format: $($asset.digest)." }
+            $expected = $Matches[1].ToLowerInvariant()
+            $dir = 'installer-smoke-assets/previous'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            & gh release download $candidate.tag_name --pattern $asset.name --dir $dir --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release download failed for $($asset.name)." }
+            $downloaded = Join-Path $dir $asset.name
+            if (-not (Test-Path $downloaded)) { throw "Downloaded previous installer missing: $downloaded" }
+            $computed = (Get-FileHash -Path $downloaded -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($computed -ne $expected) { throw "SHA-256 mismatch for previous installer $($asset.name)." }
+            $previous = $downloaded
+            break
+          }
+          if ($foundCandidate -and -not $previous) {
+            throw "A previous stable release exists but no downloadable PuthiBook-Setup-*.exe asset was found."
+          }
+          if (-not $previous) {
+            Write-Host 'No previous stable release; the upgrade install is skipped (fresh install already covered).'
+          } else {
+            Write-Host "Previous release installer: $($previous)"
+          }
+          "PREVIOUS_INSTALLER=$previous" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Run installer smoke, upgrade, and uninstall checks
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-ChildItem 'installer-smoke-assets/PuthiBook-Setup-*.exe' -File |
+            Select-Object -First 1
+          if (-not $installer) { throw 'Installer artifact not found.' }
+          $arguments = @{
+            InstallerPath    = $installer.FullName
+            ExpectedVersion  = $env:EXPECTED_VERSION
+          }
+          if ($env:PREVIOUS_INSTALLER) {
+            $arguments.PreviousInstallerPath = $env:PREVIOUS_INSTALLER
+          }
+          & ./scripts/installer-smoke.ps1 @arguments
+
+      - name: Upload smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puthibook-installer-smoke-diagnostics
+          path: installer-smoke-assets/
+          if-no-files-found: ignore
+          retention-days: 7
+
   publish:
     name: Publish and verify GitHub Release
-    needs: [prepare-release, build-portable, build-installer, build-android]
+    needs: [prepare-release, lint, test, e2e-windows, build-portable, build-installer, installer-smoke, build-android]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -633,6 +844,56 @@ jobs:
               }
             }
             core.info("Verified release tag, Windows installer/updater assets, Android APKs, and checksums.");
+
+      # Stable releases move main forward to the release commit so package.json
+      # and the Android version never lag behind the latest tag. Prereleases
+      # stay off main: a beta version there would trip the next release's
+      # "ahead of latest stable tag" guard.
+      - name: Fast-forward main to the release commit
+        if: ${{ needs.prepare-release.outputs.prerelease != 'true' }}
+        uses: actions/github-script@v7
+        env:
+          RELEASE_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const releaseSha = process.env.RELEASE_SHA;
+            const tag = process.env.RELEASE_TAG;
+
+            const { data: mainRef } = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
+            const mainSha = mainRef.object.sha;
+            if (mainSha === releaseSha) {
+              core.info("main already points at the " + tag + " release commit.");
+              return;
+            }
+
+            // Only a fast-forward is allowed: if main moved after the release
+            // branch was cut, the drift is left for a human to reconcile.
+            const { data: releaseCommit } = await github.rest.repos.getCommit({ owner, repo, ref: releaseSha });
+            const parentSha = releaseCommit.parents[0] ? releaseCommit.parents[0].sha : "";
+            if (parentSha !== mainSha) {
+              core.warning("main (" + mainSha + ") moved since the release branch was cut; not merging " + tag + " back automatically.");
+              return;
+            }
+
+            try {
+              await github.rest.git.updateRef({ owner, repo, ref: "heads/main", sha: releaseSha, force: false });
+            } catch (error) {
+              if (error.status === 403 || error.status === 422) {
+                core.warning("Could not fast-forward main to " + tag + " (status " + error.status + "): " + (error.message || String(error)) + ". Leave the version bump for manual reconciliation.");
+                return;
+              }
+              throw error;
+            }
+
+            const { data: updated } = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
+            if (updated.object.sha !== releaseSha) {
+              core.warning("Merge-back verification could not confirm main at " + tag + "; main is " + updated.object.sha + ", expected " + releaseSha + ".");
+              return;
+            }
+            core.info("Fast-forwarded main to the " + tag + " release commit.");
 
       - name: Delete only the completed temporary release branch
         uses: actions/github-script@v7

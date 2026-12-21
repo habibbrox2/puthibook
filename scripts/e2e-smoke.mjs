@@ -1,5 +1,5 @@
 ﻿/**
- * PuthiFlow E2E smoke test (dependency-free).
+ * PuthiBook E2E smoke test (dependency-free).
  *
  * Launches the real Electron app with remote debugging enabled, drives the real
  * renderer over the Chrome DevTools Protocol (CDP, via Node's built-in
@@ -36,7 +36,7 @@ function check(name, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` â€” ${detail}` : ""}`);
 }
 
-function minimalPdf(pageCount, label = "PuthiFlow") {
+function minimalPdf(pageCount, label = "PuthiBook") {
   // Deterministic, valid, uncompressed multi-page PDF (Helvetica, ASCII only).
   const objs = [];
   const kids = [];
@@ -160,10 +160,10 @@ async function getPageTarget() {
 }
 
 async function run() {
-  const userData = mkdtempSync(join(tmpdir(), "puthiflow-e2e-"));
+  const userData = mkdtempSync(join(tmpdir(), "puthibook-e2e-"));
   const electronBin = require("electron");
   const fixture = join(userData, "e2e-two-pages.pdf");
-  writeFileSync(fixture, minimalPdf(2, "PuthiFlow E2E"));
+  writeFileSync(fixture, minimalPdf(2, "PuthiBook E2E"));
   // Real 1x1 PNGs on disk, used to prove the sandboxed image-read IPC path and
   // the multi-file Explorer hand-off.
   const pngBase64 =
@@ -177,7 +177,7 @@ async function run() {
   let appExe = null;
   let stderr = "";
   if (PACKAGED) {
-    appExe = join(ROOT, "dist", "PuthiFlow-win32-x64", "PuthiFlow.exe");
+    appExe = join(ROOT, "dist", "PuthiBook-win32-x64", "PuthiBook.exe");
     if (!existsSync(appExe)) throw new Error(`Packaged app not found: ${appExe}`);
     child = spawn(appExe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${userData}`, "--disable-updates", fixture], {
       detached: false,
@@ -222,46 +222,56 @@ async function run() {
 
   // --- 1. Window + branding ------------------------------------------------
   const title = await cdp.eval("document.title");
-  check("App window exposes a page and title", /PuthiFlow/.test(title || ""), `title="${title}"`);
+  check("App window exposes a page and title", /PuthiBook/.test(title || ""), `title="${title}"`);
   const brand = await cdp.eval(
     "!!document.querySelector('.brand .name') && document.querySelector('.brand .name').textContent"
   );
-  check("Branding rendered", brand === "PuthiFlow", `brand="${brand}"`);
+  check("Branding rendered", brand === "PuthiBook", `brand="${brand}"`);
 
   // --- 2. Security surface -------------------------------------------------
   const security = await cdp.eval(`(() => {
     let nodeRequireLeak = false;
     try { nodeRequireLeak = typeof require === "function"; } catch { nodeRequireLeak = false; }
     return {
-      apiKeys: Object.keys(window.puthiflowApi || {}).sort(),
+      apiKeys: Object.keys(window.puthibookApi || {}).sort(),
+      legacyApiKeys: Object.keys(window.puthiflowApi || {}).sort(),
       hasProcess: typeof window.process !== "undefined",
       nodeRequireLeak,
       hasElectron: typeof window.electron !== "undefined",
     };
   })()`);
+  const expectedApiKeys = [
+    "addOcrTextLayer",
+    "checkForUpdates",
+    "chooseAttachment",
+    "chooseDirectory",
+    "downloadUpdate",
+    "getMetadata",
+    "getPendingFile",
+    "getSamplePdf",
+    "getShellIntegration",
+    "getUpdateStatus",
+    "installUpdate",
+    "onOpenFiles",
+    "onRequestSave",
+    "onUpdateEvent",
+    "openFileDialog",
+    "readFileBuffer",
+    "readImageBuffer",
+    "reportDirtyState",
+    "reportSaveFinished",
+    "runOCR",
+    "saveImage",
+    "saveImages",
+    "saveJson",
+    "savePdf",
+    "setShellIntegration",
+  ];
   check(
     "Preload exposes only the narrow API",
-    JSON.stringify(security.apiKeys) ===
-      JSON.stringify([
-        "checkForUpdates",
-        "chooseDirectory",
-        "downloadUpdate",
-        "getPendingFile",
-        "getSamplePdf",
-        "getShellIntegration",
-        "getUpdateStatus",
-        "installUpdate",
-        "onOpenFiles",
-        "onUpdateEvent",
-        "openFileDialog",
-        "readFileBuffer",
-        "readImageBuffer",
-        "saveImage",
-        "saveImages",
-        "savePdf",
-        "setShellIntegration",
-      ]),
-    JSON.stringify(security.apiKeys)
+    JSON.stringify(security.apiKeys) === JSON.stringify(expectedApiKeys) &&
+      JSON.stringify(security.legacyApiKeys) === JSON.stringify(expectedApiKeys),
+    JSON.stringify({ apiKeys: security.apiKeys, legacyApiKeys: security.legacyApiKeys })
   );
   check(
     "Renderer has no Node.js access",
@@ -548,7 +558,7 @@ async function run() {
     ipcImage = await cdp.eval(`(async () => {
       const ops = await import('./pdf-ops.js');
       const { PDFDocument } = await import('./vendor/pdf-lib/pdf-lib.esm.min.js');
-      const data = await window.puthiflowApi.readImageBuffer(${JSON.stringify(imageFixture)});
+      const data = await window.puthibookApi.readImageBuffer(${JSON.stringify(imageFixture)});
       const bytes = new Uint8Array(data.buffer);
       const pdf = await ops.imagesToPdf([{ bytes, mimeType: 'image/png' }]);
       const parsed = await PDFDocument.load(pdf);
@@ -576,7 +586,7 @@ async function run() {
   let badImageRejected = false;
   try {
     await cdp.eval(
-      `window.puthiflowApi.readImageBuffer(${JSON.stringify(fixture)}).then(() => false).catch((err) => { throw err; })`
+      `window.puthibookApi.readImageBuffer(${JSON.stringify(fixture)}).then(() => false).catch((err) => { throw err; })`
     );
   } catch (err) {
     badImageRejected = /only png, jpeg/i.test(err.message);
@@ -686,9 +696,9 @@ async function run() {
 
   if (PACKAGED) {
     const verbKeys = [
-      "HKCU\\Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiFlow.Open",
-      "HKCU\\Software\\Classes\\SystemFileAssociations\\.png\\shell\\PuthiFlow.Convert",
-      "HKCU\\Software\\Classes\\*\\shell\\PuthiFlow.Combine",
+      "HKCU\\Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiBook.Open",
+      "HKCU\\Software\\Classes\\SystemFileAssociations\\.png\\shell\\PuthiBook.Convert",
+      "HKCU\\Software\\Classes\\*\\shell\\PuthiBook.Combine",
     ];
     const queried = verbKeys.map((key) => {
       try {
@@ -700,9 +710,9 @@ async function run() {
     const labels = queried.map((text) => (/MUIVerb\s+REG_SZ\s+(.+)/.exec(text) || [])[1] || "");
     check(
       "Explorer menu shows the screenshot pair; Open stays Shift-only",
-      queried.every(Boolean) && /Open in PuthiFlow/.test(labels[0]) &&
-        /Convert to PuthiFlow PDF/.test(labels[1]) &&
-        /Combine files in PuthiFlow/.test(labels[2]),
+      queried.every(Boolean) && /Open in PuthiBook/.test(labels[0]) &&
+        /Convert to PuthiBook PDF/.test(labels[1]) &&
+        /Combine files in PuthiBook/.test(labels[2]),
       JSON.stringify(labels)
     );
 
@@ -717,8 +727,8 @@ async function run() {
       /* reported below */
     }
     check(
-      "Open in PuthiFlow is an extended verb (Shift+right-click only)",
-      /Extended/.test(extendedFlag) && !/Convert to PuthiFlow PDF/.test(extendedFlag),
+      "Open in PuthiBook is an extended verb (Shift+right-click only)",
+      /Extended/.test(extendedFlag) && !/Convert to PuthiBook PDF/.test(extendedFlag),
       extendedFlag.trim().split("\n").pop()
     );
 
@@ -775,9 +785,9 @@ async function run() {
       menuListing = `powershell failed: ${err.message}`;
     }
     const menuLines = menuListing.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const convertIndex = menuLines.findIndex((line) => line === "Convert to PuthiFlow PDF");
-    const combineIndex = menuLines.findIndex((line) => line === "Combine files in PuthiFlow…");
-    const openIndex = menuLines.findIndex((line) => line === "Open in PuthiFlow");
+    const convertIndex = menuLines.findIndex((line) => line === "Convert to PuthiBook PDF");
+    const combineIndex = menuLines.findIndex((line) => line === "Combine files in PuthiBook…");
+    const openIndex = menuLines.findIndex((line) => line === "Open in PuthiBook");
     check(
       "Real Windows menu lists the exact pair, adjacent, Open hidden",
       convertIndex >= 0 && combineIndex === convertIndex + 1,

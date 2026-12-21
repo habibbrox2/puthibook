@@ -16,7 +16,7 @@ Merge the Android release build into `.github/workflows/production-release.yml`
 and delete `.github/workflows/android-release.yml`.
 
 - `prepare-release` bumps both `package.json` and
-  `puthiflow-android/android/gradle.properties` (`pdfcraft.version` and the
+  `android/android/gradle.properties` (`pdfcraft.version` and the
   matching `pdfcraft.versionCode`) on the temporary release commit before
   tagging.
 - `build-android` runs with `needs: prepare-release`, in parallel with the
@@ -52,4 +52,4 @@ and delete `.github/workflows/android-release.yml`.
 ## Evidence
 - `.github/workflows/production-release.yml`
 - Removed: `.github/workflows/android-release.yml`
-- `puthiflow-android/android/gradle.properties`
+- `android/android/gradle.properties`

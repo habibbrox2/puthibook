@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The Rust half of the app: this Gradle project lives in `puthiflow-android/android`; its cargo
-// workspace root is `puthiflow-android`, one folder up.
+// The Rust half of the app: this Gradle project lives in `android/android`; its cargo
+// workspace root is `android`, one folder up.
 val cargoWorkspaceDir: File = rootDir.parentFile
 val rustAbis: List<String> =
     providers.gradleProperty("pdfcraft.abis").getOrElse("arm64-v8a,x86_64").split(',').map { it.trim() }.filter { it.isNotEmpty() }

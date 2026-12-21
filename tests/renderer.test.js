@@ -362,6 +362,28 @@ describe("startup", () => {
   });
 });
 
+describe("theme", () => {
+  test("the topbar toggle flips the theme, relabels itself and persists the choice", () => {
+    const button = $("btn-theme");
+    expect(button).not.toBeNull();
+    document.documentElement.dataset.theme = "light";
+    window.localStorage.removeItem("puthibook:theme");
+
+    click("btn-theme");
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("puthibook:theme")).toBe("dark");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.getAttribute("aria-label")).toBe("Switch to light theme");
+
+    click("btn-theme");
+
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("puthibook:theme")).toBe("light");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
 describe("sidebar visibility", () => {
   test("the topbar toggle is wired and flips the sidebar state", async () => {
     // The jsdom matchMedia stub reports a narrow viewport, so the sidebar

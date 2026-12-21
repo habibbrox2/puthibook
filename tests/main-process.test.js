@@ -23,6 +23,10 @@ const mockDialog = {
   showSaveDialog: jest.fn(),
 };
 const mockShell = { openExternal: jest.fn() };
+const mockSession = {
+  setPermissionRequestHandler: jest.fn(),
+  setPermissionCheckHandler: jest.fn(),
+};
 let mockSecondInstanceHandler = null;
 
 jest.mock("child_process", () => ({ execFileSync: jest.fn(() => "") }));
@@ -67,7 +71,14 @@ jest.mock("electron", () => {
     on: jest.fn(),
   };
 
-  return { app, BrowserWindow, ipcMain, dialog: mockDialog, shell: mockShell };
+  return {
+    app,
+    BrowserWindow,
+    ipcMain,
+    dialog: mockDialog,
+    shell: mockShell,
+    session: { defaultSession: mockSession },
+  };
 });
 
 const { makePdf, emptyPdf, corruptPdf } = require("./helpers/pdfFixtures.cjs");
@@ -113,8 +124,40 @@ describe("window creation", () => {
     expect(webPreferences.nodeIntegrationInWorker).toBe(false);
     expect(webPreferences.sandbox).toBe(true);
     expect(webPreferences.webSecurity).toBe(true);
+    expect(webPreferences.webviewTag).toBe(false);
     expect(webPreferences.preload).toMatch(/preload\.js$/);
     expect(path.isAbsolute(webPreferences.preload)).toBe(true);
+  });
+
+  test("denies optional permissions but allows trusted clipboard write", async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockSession.setPermissionRequestHandler).toHaveBeenCalledTimes(1);
+    expect(mockSession.setPermissionCheckHandler).toHaveBeenCalledTimes(1);
+
+    const trustedContents = {
+      getURL: () => pathToFileURL(path.join(__dirname, "..", "src", "index.html")).href,
+    };
+    const untrustedContents = { getURL: () => "file:///C:/Windows/system32/calc.exe" };
+
+    const requestHandler = mockSession.setPermissionRequestHandler.mock.calls[0][0];
+    const denied = jest.fn();
+    requestHandler(trustedContents, "media", denied);
+    expect(denied).toHaveBeenCalledWith(false);
+
+    const allowed = jest.fn();
+    requestHandler(trustedContents, "clipboard-sanitized-write", allowed);
+    expect(allowed).toHaveBeenCalledWith(true);
+
+    const spoofed = jest.fn();
+    requestHandler(untrustedContents, "clipboard-sanitized-write", spoofed);
+    expect(spoofed).toHaveBeenCalledWith(false);
+
+    const checkHandler = mockSession.setPermissionCheckHandler.mock.calls[0][0];
+    expect(checkHandler(trustedContents, "media")).toBe(false);
+    expect(checkHandler(trustedContents, "clipboard-sanitized-write")).toBe(true);
+    expect(checkHandler(untrustedContents, "clipboard-sanitized-write")).toBe(false);
+    expect(checkHandler(null, "clipboard-sanitized-write")).toBe(false);
   });
 
   test("window is not shown until ready-to-show", () => {
@@ -572,10 +615,6 @@ describe("Explorer right-click integration", () => {
   const isWindows = process.platform === "win32";
   const windowsTest = isWindows ? test : test.skip;
 
-  function addCalls() {
-    return execFileSync.mock.calls.filter(([, args]) => args && args[0] === "add");
-  }
-
   function deleteCalls() {
     return execFileSync.mock.calls.filter(([, args]) => args && args[0] === "delete");
   }
@@ -583,35 +622,47 @@ describe("Explorer right-click integration", () => {
   windowsTest("enabling writes the menu pair plus the Shift-only open verb", async () => {
     const handler = mockHandlers.get("puthibook:shell-set");
     execFileSync.mockClear();
+    let regText = "";
+    execFileSync.mockImplementation((command, args) => {
+      if (args && args[0] === "import") regText = fs.readFileSync(args[1], "utf16le");
+      return "";
+    });
 
     const result = await handler(trustedEvent, true);
     expect(result.supported).toBe(true);
 
-    const adds = addCalls();
-    // Convert: 8 images x 4 values. Combine: 8 images + pdf + "*" x 4 values.
-    // Open: 9 targets x 5 values (incl. Extended). Plus 1 version marker.
-    expect(adds.length).toBe(8 * 4 + 10 * 4 + 9 * 5 + 1);
+    const imports = execFileSync.mock.calls.filter(([, args]) => args && args[0] === "import");
+    // One batched `reg.exe import` replaces 118 sequential `reg.exe add` calls.
+    expect(imports.length).toBe(1);
+    expect(imports[0][1][1]).toMatch(/\.reg$/);
 
-    const flags = adds.map(([, args]) => args.join(" ")).join("\n");
-    expect(flags).toMatch(/--open/);
-    expect(flags).toMatch(/--convert-images/);
-    expect(flags).toMatch(/--combine-pdf/);
-    expect(flags).toMatch(/MultiSelectModel/);
-    expect(flags).toMatch(/Player/);
-    expect(flags).toMatch(/Convert to PuthiBook PDF/);
-    expect(flags).toMatch(/Combine files in PuthiBook/);
-    expect(flags).toMatch(/Open in PuthiBook/);
+    expect(regText).toContain("PuthiBook.Integration");
+    expect(regText).toMatch(/"Version"="\d+"/);
+    expect(regText).toContain("--open");
+    expect(regText).toContain("--convert-images");
+    expect(regText).toContain("--combine-pdf");
+    expect(regText).toContain("MultiSelectModel");
+    expect(regText).toContain("Player");
+    expect(regText).toContain("Convert to PuthiBook PDF");
+    expect(regText).toContain("Combine files in PuthiBook");
+    expect(regText).toContain("Open in PuthiBook");
 
-    // "Open" is hidden behind Shift: every PuthiBook.Open root gets an empty
+    // "Open" is hidden behind Shift: every PuthiBook.Open section gets an empty
     // Extended value; the two visible menu items never do.
-    const extendedCalls = adds.filter(([, args]) => args.join(" ").includes(" Extended "));
-    expect(extendedCalls.length).toBe(9);
-    expect(extendedCalls.every(([, args]) => args[1].includes("PuthiBook.Open"))).toBe(true);
+    const sections = regText.split(/\r\n(?=\[)/);
+    const extendedSections = sections.filter((section) =>
+      section.includes("\"Extended\"=\"\"")
+    );
+    expect(extendedSections.length).toBe(9);
+    expect(extendedSections.every((section) => section.includes("PuthiBook.Open"))).toBe(true);
 
-    // A version marker lets an installed build repair label changes.
-    expect(
-      adds.some(([, args]) => args.join(" ").includes("PuthiBook.Integration"))
-    ).toBe(true);
+    // The registered executable is this process, and every key lives under HKCU.
+    expect(regText).toContain(process.execPath.replace(/\\/g, "\\\\"));
+    for (const section of sections) {
+      const header = section.split("\r\n")[0];
+      if (!header.startsWith("[")) continue;
+      expect(header).toMatch(/^\[HKCU\\Software\\Classes\\/);
+    }
 
     // Brand migration: old PuthiFlow verbs and marker are deleted on enable.
     const deletes = deleteCalls();
@@ -623,12 +674,7 @@ describe("Explorer right-click integration", () => {
       deletes.some(([, args]) => args[1].includes("PuthiFlow.Convert"))
     ).toBe(true);
 
-    // The registered executable is this process, and every key lives under HKCU.
-    const command = adds.find(([, args]) => args.join(" ").includes("--combine-pdf"));
-    expect(command[1].join(" ")).toContain(process.execPath);
-    for (const [, args] of adds) {
-      expect(args[1].startsWith("HKCU\\Software\\Classes\\")).toBe(true);
-    }
+    execFileSync.mockImplementation(() => "");
   });
 
   windowsTest("disabling removes exactly the keys that were written", async () => {
@@ -662,7 +708,7 @@ describe("Explorer right-click integration", () => {
     const status = await handler(trustedEvent);
     expect(status.supported).toBe(true);
     expect(status.enabled).toBe(false);
-    expect(execFileSync.mock.calls.every(([, args]) => args[0] === "query")).toBe(true);
+    expect(execFileSync.mock.calls.every(([, args]) => /reg\.exe query /.test(args[2]))).toBe(true);
   });
 });
 

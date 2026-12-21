@@ -7,13 +7,14 @@
 ## Workspace boundary (single repo)
 - PuthiBook uses **one Git repository** for both Windows desktop and Android apps.
 - Desktop Electron app lives at repo root (`src/`, `assets/`, `tests/`, `scripts/`).
-- `puthiflow-android/` is the Android subproject (Rust/Gradle) inside the same repo (not a separate Git repo).
+- `android/` is the Android subproject (Rust/Gradle) inside the same repo (not a separate Git repo).
 - Desktop and Android share product/brand direction. Build/test CI remains per platform (`ci-cd.yml`, `android-build.yml`), while production releases are unified in `.github/workflows/production-release.yml`: Windows and Android release jobs run in parallel and publish to the same GitHub Release.
 
 ## Project purpose
-PuthiBook is a secure, lightweight PDF reader and editor for Windows: view,
-annotate, fill forms, OCR scanned pages, and perform page-level structural
-edits (merge, insert, replace, delete, rotate, crop, background, reorder).
+PuthiBook is a secure, lightweight PDF reader and editor for Windows and
+Android: view, annotate, fill forms, OCR scanned pages, and perform page-level
+structural edits (merge, insert, replace, delete, rotate, crop, background,
+reorder).
 
 ## Technology stack and runtime
 - Electron 30.5.1 (Chromium renderer + Node main process), Windows x64.
@@ -85,12 +86,15 @@ edits (merge, insert, replace, delete, rotate, crop, background, reorder).
 ## Deployment and operations
 - Manual `workflow_dispatch` release from `main` only
   (`.github/workflows/production-release.yml`): version bump in `package.json`
-  and `puthiflow-android/android/gradle.properties` (version + versionCode),
+  and `android/android/gradle.properties` (version + versionCode),
   immutable tag, parallel Windows portable/NSIS builds and signed Android APK
   builds, asset verification, GitHub Release, temporary branch cleanup.
+  After a verified stable release the workflow fast-forwards `main` to the
+  release commit, so the bumped version never lags behind the latest tag
+  (prereleases stay off main).
 - Artifacts: NSIS installer, `latest.yml`, `.blockmap`, portable ZIP, signed
-  Android APKs (`puthiflow-android-<version>.apk` and
-  `puthiflow-android-<version>-armeabi-v7a.apk`), `SHA256SUMS.txt`.
+  Android APKs (`puthibook-android-<version>.apk` and
+  `puthibook-android-<version>-armeabi-v7a.apk`), `SHA256SUMS.txt`.
 - Android release signing requires repository secrets
   `PDFCRAFT_KEYSTORE_BASE64`, `PDFCRAFT_KEYSTORE_PASSWORD`,
   `PDFCRAFT_KEY_ALIAS`, `PDFCRAFT_KEY_PASSWORD`; a production release fails

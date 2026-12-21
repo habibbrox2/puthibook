@@ -2,7 +2,7 @@
 
 > **Read. Create. Organize.**
 
-A secure, lightweight Electron PDF reader application with modern Bengali-inspired branding.
+A secure, lightweight PDF workspace for Windows desktop and Android, with modern Bengali-inspired branding.
 
 ![PuthiBook](assets/brand/puthibook/puthibook-wordmark-horizontal-light.svg)
 
@@ -11,6 +11,8 @@ A secure, lightweight Electron PDF reader application with modern Bengali-inspir
 ## 📖 Overview
 
 PuthiBook is a desktop PDF viewer built with Electron, React, and pdfjs-dist. It features a clean, Adobe Reader-inspired interface with secure IPC architecture, Bengali cultural branding, and essential PDF viewing tools.
+
+PuthiBook uses a **hybrid architecture**: one project targeting both **Windows** and **Android**. The Windows desktop app (Electron) lives at the repository root, and the Android app (Kotlin/Compose UI with a Rust PDF engine) lives in [`android/`](android/). Both platforms share branding, docs, and a unified release workflow.
 
 **Project Name:** PuthiBook (পুথি = "book/manuscript" in Bengali + Book)
 
@@ -30,6 +32,7 @@ PuthiBook is a desktop PDF viewer built with Electron, React, and pdfjs-dist. It
 | 🖨️ **Print** | Print PDF documents |
 | 🎨 **Modern UI** | Navy/Blue/Orange brand palette, sidebar navigation |
 | 🪟 **Windows Installer** | NSIS installer with desktop & start menu shortcuts |
+| 🤖 **Android App** | Kotlin/Compose UI with a Rust PDF engine, in [`android/`](android/) |
 
 ---
 
@@ -59,6 +62,8 @@ PuthiBook is a desktop PDF viewer built with Electron, React, and pdfjs-dist. It
 | Electron Forge | 5.2.4 |
 | ESLint | ^8.57.0 |
 | Jest | ^29.7.0 |
+| Android UI | Kotlin + Jetpack Compose |
+| Android engine | Rust (`android/crates/`) |
 
 ---
 
@@ -101,25 +106,25 @@ npm run make
 ## 🏗️ Project Structure
 
 ```text
-PuthiBook/                      # Desktop workspace (monorepo-style layout)
+PuthiBook/                      # One project: Windows desktop + Android
 ├── src/                        # Electron desktop app (main/preload/renderer/UI)
 ├── assets/                     # Desktop branding/fonts/OCR/sample assets
 ├── build/                      # Desktop packaging includes (NSIS)
-├── scripts/                    # Desktop verification/build helper scripts
+├── scripts/                    # Verification/build helper scripts
 ├── tests/                      # Desktop Jest tests
-├── docs/                       # Desktop docs/audits/reports/roadmap
+├── docs/                       # Docs/audits/reports/roadmap
 ├── .github/workflows/          # Desktop + Android CI and unified production release
-├── puthiflow-android/          # Android subproject (nested Git repo; Rust/Gradle)
-│   ├── android/                # Android app
+├── android/                    # Android app (Kotlin/Compose + Rust engine)
+│   ├── android/                # Gradle/Compose application
 │   ├── crates/                 # Rust engine crates
-│   └── .github/workflows/      # Legacy Android-only workflow (not active in this monorepo)
+│   └── .github/workflows/      # Legacy Android-only workflows (inactive; root workflows are authoritative)
 ├── package.json
 └── README.md
 ```
 
 ### Repository boundary
-- **Single repository policy:** Windows desktop app and Android app are parts of the same PuthiBook project and should live in one Git repository.
-- `puthiflow-android/` is a subproject (Rust/Gradle), not a separate repo.
+- **Single repository policy:** Windows desktop app and Android app are parts of the same PuthiBook project and live in one Git repository.
+- `android/` is the Android half of the project (Rust/Gradle), not a separate repository.
 - Desktop (Electron) and Android have separate build/test CI workflows. Production releases are unified in `.github/workflows/production-release.yml` (manual `workflow_dispatch` from `main`), which builds Windows and Android release jobs in parallel and publishes both asset sets to the same release; versioning and source control are managed together.
 
 ## 🔒 Security
