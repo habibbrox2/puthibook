@@ -100,8 +100,7 @@
       "allowElevation": true,
       "installerIcon": "assets/brand/puthibook/puthibook.ico",
       "uninstallerIcon": "assets/brand/puthibook/puthibook.ico",
-      "installerHeaderIcon": "assets/brand/puthibook/puthibook.ico",
-      "include": "build/installer.nsh"
+      "installerHeaderIcon": "assets/brand/puthibook/puthibook.ico"
     },
     "asar": true,
     "asarUnpack": [
