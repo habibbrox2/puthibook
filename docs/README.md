@@ -16,4 +16,4 @@
 - `testing/` — test strategy
 
 ## Subprojects
-- `../android/` - Android subproject (same Git repo; Rust/Gradle). Build/test via `android-build.yml`; releases are built with the desktop app by the root `production-release.yml` workflow.
+- `../android/` - Android subproject (same Git repo; Rust/Gradle). Android releases are built by the `build-android` job in `.github/workflows/production-release.yml`, dispatched manually from `main`.

@@ -12,9 +12,9 @@
 - Jobs: lint, Jest, Windows build smoke test (installs and produces `PuthiFlow-Setup-*.exe`).
 - Brand references: installer glob `PuthiFlow-Setup-*.exe` (line ~114, 132).
 
-### 1.2 `android-build.yml` - Android CI
-- Trigger: Android changes.
-- Output: debug APK (unsigned release path is not shipped here).
+### 1.2 `production-release.yml` (`build-android` job) - Android CI
+- Trigger: manual `workflow_dispatch` from `main` (same as Windows releases).
+- Output: signed release APK (built as part of the unified production release).
 
 ### 1.3 `production-release.yml` - manual production release
 - Trigger: `workflow_dispatch` only (manual - compliant with "keep release workflows manual").

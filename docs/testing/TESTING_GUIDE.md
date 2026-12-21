@@ -49,7 +49,9 @@ Playwright tips:
 - Windows Auto-Update Artifact Smoke Test
 - Electron E2E (Playwright + axe) on `windows-latest`
 
-`Android Build` (`.github/workflows/android-build.yml`) covers Android changes. Production releases are dispatched manually from `main` through `production-release.yml`.
+Android builds run only through the `build-android` job in
+`.github/workflows/production-release.yml`, which is dispatched manually
+from `main`.
 
 ## Current baseline
 

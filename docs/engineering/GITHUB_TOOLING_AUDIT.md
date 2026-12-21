@@ -14,7 +14,7 @@
 - **PDF stack**: vendored pdf.js `4.10.38`, pdf-lib `1.17.1`, tesseract.js 7 for OCR.
 - **Tests**: Jest 29 (`jest.config.js`, jsdom default, Babel transform for JSX), 21 suites / 351 tests at audit time.
 - **Lint**: ESLint 8 with `.eslintrc.json` (`eslint:recommended`).
-- **CI**: `.github/workflows/ci-cd.yml` (Preflight, ESLint, Jest, Windows updater smoke test), `android-build.yml` (Android debug APK), `production-release.yml` (manual main-only release with Windows + Android assets).
+- **CI**: `.github/workflows/ci-cd.yml` (Preflight, ESLint, Jest, Windows updater smoke test), `production-release.yml` (manual main-only release with Windows + Android assets via its `build-android` job).
 - **Security controls already present**:
   - `BrowserWindow`: `contextIsolation: true`, `nodeIntegration: false`, `nodeIntegrationInWorker: false`, `sandbox: true`, `webSecurity: true`.
   - `setWindowOpenHandler` and `will-navigate` restricted by `src/ipc-security.js` (`isAllowedNavigation`, `isTrustedSender`, path authorizer).
