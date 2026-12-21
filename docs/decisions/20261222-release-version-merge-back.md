@@ -35,13 +35,10 @@ possible).
   current version from developers and tooling.
 
 ## Consequences
-- main's version always equals the latest stable release after a successful run.
-- The workflow needs `contents: write` on `publish` (already granted for the
-  release and tag operations) and main must not require pull requests for the
-  Actions token; if protection blocks it, the release still succeeds and the
-  run warns.
-- Rollback: remove the "Fast-forward main to the release commit" step; nothing
-  else depends on it.
+- main's version equals the latest stable release after a successful run when the fast-forward succeeds. If main is protected against direct pushes (as on this user-owned repository), the updateRef call is rejected with 403; the step warns and a human must merge back manually. If main moved after the release branch was cut (parent mismatch), the step also warns and skips.
+- The workflow needs `contents: write` on `publish` (already granted for the release and tag operations).
+- Rollback: remove the "Fast-forward main to the release commit" step; nothing else depends on it.
+- Follow-up: either configure an allowed bypass for the GitHub Actions actor on `main` (requires repository transfer to an organization per GitHub ruleset rules) or accept manual merge-back after stable releases.
 
 ## Evidence
 - `.github/workflows/production-release.yml` (`publish` job, "Fast-forward main

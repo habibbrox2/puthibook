@@ -39,17 +39,29 @@ $ClassesPrefix = 'HKCU\Software\Classes\'
 $NodePlanCode = 'const s = require(process.argv[1]); const plan = s.buildPlan({ exePath: process.argv[2], appPath: null, packaged: true, extensions: ["png","jpg","jpeg","jfif","webp","gif","bmp","avif"] }); console.log(JSON.stringify(plan));'
 $LegacyPlanCode = 'const s = require(process.argv[1]); console.log(JSON.stringify(s.buildLegacyCleanupPlan(["png","jpg","jpeg","jfif","webp","gif","bmp","avif"])));'
 
+# Cache the pure plan outputs so Wait-For does not re-spawn node on every poll.
+$CachedExpectedPlan = $null
+$CachedLegacyKeys = $null
+
 function Get-ExpectedPlan {
   param([string]$ExePath)
-  $raw = (& node -e $NodePlanCode $ShellIntegrationSource $ExePath) -join "`n"
-  if (-not $raw) { throw "node could not produce the expected shell plan." }
-  return ($raw | ConvertFrom-Json)
+  if ($null -eq $CachedExpectedPlan) {
+    $raw = (& node -e $NodePlanCode $ShellIntegrationSource $ExePath) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "node failed to produce the expected shell plan (exit code $LASTEXITCODE)." }
+    if (-not $raw) { throw "node could not produce the expected shell plan." }
+    $CachedExpectedPlan = $raw | ConvertFrom-Json
+  }
+  return $CachedExpectedPlan
 }
 
 function Get-LegacyCleanupKeys {
-  $raw = (& node -e $LegacyPlanCode $ShellIntegrationSource) -join "`n"
-  if (-not $raw) { throw "node could not produce the legacy cleanup plan." }
-  return @($raw | ConvertFrom-Json)
+  if ($null -eq $CachedLegacyKeys) {
+    $raw = (& node -e $LegacyPlanCode $ShellIntegrationSource) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "node failed to produce the legacy cleanup plan (exit code $LASTEXITCODE)." }
+    if (-not $raw) { throw "node could not produce the legacy cleanup plan." }
+    $CachedLegacyKeys = @($raw | ConvertFrom-Json)
+  }
+  return $CachedLegacyKeys
 }
 
 function Get-RegistryKeyFor([string]$Key) {
@@ -267,8 +279,9 @@ function Invoke-InstalledAppCheck {
   }
 }
 
-Write-Host "== Fresh install smoke test ="
-Install-Silent -Path $InstallerPath
+try {
+    Write-Host "== Fresh install smoke test ="
+    Install-Silent -Path $InstallerPath
 $entry = Get-UninstallEntry
 if (-not $entry) { throw "Uninstall registry entry missing after install." }
 $installedVersion = ([string]$entry.DisplayVersion).Trim()
@@ -297,6 +310,12 @@ if ($PreviousInstallerPath) {
   if ($previousVersion -eq $ExpectedVersion) {
     throw "Previous installer version $previousVersion is not older than the new release $ExpectedVersion."
   }
+  # Semantic ordering: the previous installer must be older than the new release.
+  $previousParsed = [version]::new($previousVersion)
+  $expectedParsed = [version]::new($ExpectedVersion)
+  if ($previousParsed -ge $expectedParsed) {
+    throw "Previous installer version $previousVersion is not older than the new release $ExpectedVersion."
+  }
   Write-Host "Previous version installed: $previousVersion"
   Seed-LegacyKeys
   Tamper-PuthiBookCommand
@@ -317,4 +336,18 @@ if ($PreviousInstallerPath) {
   Write-Host "Upgrade, launch, Explorer verbs, and uninstall cleanup passed."
 } else {
   Write-Host "No previous stable release; skipping the upgrade install (fresh install already covered)."
+}
+}
+finally {
+    # Best-effort cleanup on any failure: remove any PuthiBook install we may
+    # have left behind so a re-run starts from a clean state. Never let
+    # cleanup itself mask the original failure.
+    $installDir = Get-InstallDir -ErrorAction SilentlyContinue
+    if ($installDir) {
+        try {
+            Remove-PuthiBook -InstallDir $installDir -ErrorAction SilentlyContinue
+        } catch {
+            Write-Warning "Cleanup of $installDir failed; manual removal may be needed."
+        }
+    }
 }
