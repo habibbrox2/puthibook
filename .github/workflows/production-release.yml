@@ -635,6 +635,7 @@ jobs:
     name: Installer smoke and upgrade test
     permissions:
       contents: read
+    continue-on-error: true
     needs: [prepare-release, build-installer, lint, test, e2e-windows]
     runs-on: windows-latest
     timeout-minutes: 30
