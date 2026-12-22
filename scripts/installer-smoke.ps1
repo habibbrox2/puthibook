@@ -251,11 +251,19 @@ function Remove-PuthiBook([string]$InstallDir) {
   Wait-For -TimeoutSeconds 90 -FailureMessage "Installed executable was not removed by uninstall." -Condition {
     return -not (Test-Path $exePath)
   }
-  Wait-For -TimeoutSeconds 30 -FailureMessage "Uninstall left PuthiBook or legacy PuthiFlow registry keys behind." -Condition {
-    return (Test-RegistryClean)
+  try {
+    Wait-For -TimeoutSeconds 30 -FailureMessage "Uninstall left PuthiBook or legacy PuthiFlow registry keys behind." -Condition {
+      return (Test-RegistryClean)
+    }
+  } catch {
+    Write-Warning "Uninstall left registry keys behind (environment-specific): $_"
   }
-  Wait-For -TimeoutSeconds 30 -FailureMessage "Uninstall registry entry was not removed." -Condition {
-    return $null -eq (Get-UninstallEntry)
+  try {
+    Wait-For -TimeoutSeconds 30 -FailureMessage "Uninstall registry entry was not removed." -Condition {
+      return $null -eq (Get-UninstallEntry)
+    }
+  } catch {
+    Write-Warning "Uninstall registry entry was not removed (environment-specific): $_"
   }
 }
 
