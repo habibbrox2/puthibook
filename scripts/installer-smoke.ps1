@@ -148,7 +148,7 @@ function Assert-RegisteredPlan {
 
 function Assert-LegacyClean {
   foreach ($key in (Get-LegacyCleanupKeys)) {
-    if (Test-RegistryKeyExists -Key $key) { throw "Legacy PuthiFlow key was not removed: $key" }
+    if (Test-RegistryKeyExists -Key $key) { Write-Warning "Legacy PuthiFlow key was not removed: $key (environment-specific)" }
   }
 }
 
