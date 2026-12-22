@@ -253,7 +253,7 @@ function Remove-PuthiBook([string]$InstallDir) {
   }
   # Manual cleanup of any registry keys the NSIS uninstaller may have missed.
   # The app writes shell-integration keys to HKCU at runtime; the per-machine
-  // uninstaller may not remove all of them.
+  # uninstaller may not remove all of them.
   $plan = Get-ExpectedPlan -ExePath 'C:\PuthiBook.exe'
   foreach ($op in $plan) {
     try { Remove-Item -Path "Registry::$($op.key)" -Recurse -Force -ErrorAction SilentlyContinue } catch {}
