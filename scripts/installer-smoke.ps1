@@ -125,6 +125,7 @@ function Test-RegisteredPlan {
   Write-Host "DIAG8: exception in Test-RegisteredPlan: $_"
   return $false
   }
+  }
 
 function Assert-RegisteredPlan {
   param([string]$ExePath)
