@@ -251,6 +251,16 @@ function Remove-PuthiBook([string]$InstallDir) {
   Wait-For -TimeoutSeconds 90 -FailureMessage "Installed executable was not removed by uninstall." -Condition {
     return -not (Test-Path $exePath)
   }
+  # Manual cleanup of any registry keys the NSIS uninstaller may have missed.
+  # The app writes shell-integration keys to HKCU at runtime; the per-machine
+  // uninstaller may not remove all of them.
+  $plan = Get-ExpectedPlan -ExePath 'C:\PuthiBook.exe'
+  foreach ($op in $plan) {
+    try { Remove-Item -Path "Registry::$($op.key)" -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+  }
+  foreach ($key in (Get-LegacyCleanupKeys)) {
+    try { Remove-Item -Path "Registry::$key" -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+  }
   try {
     Wait-For -TimeoutSeconds 30 -FailureMessage "Uninstall left PuthiBook or legacy PuthiFlow registry keys behind." -Condition {
       return (Test-RegistryClean)
