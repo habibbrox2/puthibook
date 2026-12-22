@@ -101,8 +101,11 @@ function Get-RegistryValue([string]$Key, [string]$Name) {
 
 function Test-RegisteredPlan {
   param([string]$ExePath)
+  try {
   $plan = Get-ExpectedPlan -ExePath $ExePath
+  Write-Host "DIAG6: plan type=$($plan.GetType().FullName) count=$($plan.Count)"
   foreach ($op in $plan) {
+    Write-Host "DIAG7: op=$($op | ConvertTo-Json -Compress)"
     if ($null -eq $op -or -not ($op.PSObject.Properties.Name -contains 'key')) {
       Write-Host "DIAG4: unexpected plan entry: $($op | ConvertTo-Json -Compress)"
       continue
@@ -118,6 +121,9 @@ function Test-RegisteredPlan {
     if (Test-RegistryKeyExists -Key $key) { return $false }
   }
   return $true
+} catch {
+  Write-Host "DIAG8: exception in Test-RegisteredPlan: $_"
+  return $false
 }
 
 function Assert-RegisteredPlan {
