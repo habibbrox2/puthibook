@@ -36,8 +36,8 @@ $RepoRoot = Split-Path $PSScriptRoot -Parent
 $ShellIntegrationSource = Join-Path $RepoRoot 'src\shell-integration.js'
 $ClassesPrefix = 'HKCU\Software\Classes\'
 
-$NodePlanCode = 'const s = require(process.argv[1]); const plan = s.buildPlan({ exePath: process.argv[2], appPath: null, packaged: true, extensions: ["png","jpg","jpeg","jfif","webp","gif","bmp","avif"] }); console.log(JSON.stringify(plan));'
-$LegacyPlanCode = 'const s = require(process.argv[1]); console.log(JSON.stringify(s.buildLegacyCleanupPlan(["png","jpg","jpeg","jfif","webp","gif","bmp","avif"])));'
+$NodePlanCode = "const s = require(process.argv[1]); const plan = s.buildPlan({ exePath: process.argv[2], appPath: null, packaged: true, extensions: ['png','jpg','jpeg','jfif','webp','gif','bmp','avif'] }); console.log(JSON.stringify(plan));"
+$LegacyPlanCode = "const s = require(process.argv[1]); console.log(JSON.stringify(s.buildLegacyCleanupPlan(['png','jpg','jpeg','jfif','webp','gif','bmp','avif'])));"
 
 # Cache the pure plan outputs so Wait-For does not re-spawn node on every poll.
 $CachedExpectedPlan = $null
