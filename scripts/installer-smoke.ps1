@@ -46,10 +46,13 @@ $CachedLegacyKeys = $null
 function Get-ExpectedPlan {
   param([string]$ExePath)
   if ($null -eq $CachedExpectedPlan) {
+    Write-Host "DIAG9: ShellIntegrationSource=$ShellIntegrationSource ExePath=$ExePath"
     $raw = (& node -e $NodePlanCode $ShellIntegrationSource $ExePath) -join "`n"
+    Write-Host "DIAG10: node exit=$LASTEXITCODE raw length=$($raw.Length)"
     if ($LASTEXITCODE -ne 0) { throw "node failed to produce the expected shell plan (exit code $LASTEXITCODE)." }
     if (-not $raw) { throw "node could not produce the expected shell plan." }
     $CachedExpectedPlan = $raw | ConvertFrom-Json
+    Write-Host "DIAG11: cached plan type=$($CachedExpectedPlan.GetType().FullName)"
   }
   return $CachedExpectedPlan
 }
