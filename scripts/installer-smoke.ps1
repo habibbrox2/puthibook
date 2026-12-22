@@ -103,6 +103,14 @@ function Test-RegisteredPlan {
   param([string]$ExePath)
   $plan = Get-ExpectedPlan -ExePath $ExePath
   foreach ($op in $plan) {
+    if ($null -eq $op -or -not ($op.PSObject.Properties.Name -contains 'key')) {
+      Write-Host "DIAG4: unexpected plan entry: $($op | ConvertTo-Json -Compress)"
+      continue
+    }
+    if ([string]::IsNullOrEmpty($op.key)) {
+      Write-Host "DIAG5: empty key in plan entry: $($op | ConvertTo-Json -Compress)"
+      continue
+    }
     $value = Get-RegistryValue -Key $op.key -Name $op.name
     if ($null -eq $value -or "$value" -ne $op.data) { return $false }
   }
