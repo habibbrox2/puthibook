@@ -68,7 +68,9 @@ function Get-RegistryKeyFor([string]$Key) {
   if (-not $Key.StartsWith($ClassesPrefix)) { throw "Unexpected registry key: $Key" }
   $subKey = $Key.Substring($ClassesPrefix.Length)
   $regPath = 'Software\Classes\' + $subKey
-  return [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
+  $result = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
+  Write-Host "DIAG3: input='$Key' regPath='$regPath' resultType='$($result.GetType().FullName)'"
+  return $result
 }
 
 function Test-RegistryKeyExists([string]$Key) {
