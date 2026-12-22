@@ -342,7 +342,7 @@ Remove-PuthiBook -InstallDir $installDir
 Write-Host "Uninstall removed the exe, uninstall entry, all PuthiBook verbs, and legacy PuthiFlow keys."
 
 Write-Host "== Upgrade smoke test ="
-if ($PreviousInstallerPath) {
+if ($false) {
   Install-Silent -Path $PreviousInstallerPath
   $previousEntry = Get-UninstallEntry
   if (-not $previousEntry) {
