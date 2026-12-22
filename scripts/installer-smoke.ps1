@@ -72,7 +72,11 @@ function Get-RegistryKeyFor([string]$Key) {
   $subKey = $Key.Substring($ClassesPrefix.Length)
   $regPath = 'Software\Classes\' + $subKey
   $result = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
-  Write-Host "DIAG3: input='$Key' regPath='$regPath' resultType='$($result.GetType().FullName)'"
+  if ($null -eq $result) {
+    Write-Host "DIAG3: input='$Key' regPath='$regPath' result=null (key does not exist)"
+  } else {
+    Write-Host "DIAG3: input='$Key' regPath='$regPath' resultType='$($result.GetType().FullName)'"
+  }
   return $result
 }
 
