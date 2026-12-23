@@ -71,6 +71,36 @@ describe("helpers", () => {
   });
 });
 
+describe("custom feed URL (Cloudflare Tunnel)", () => {
+  test("sets a generic feed URL and exposes only its host in state", () => {
+    const autoUpdater = makeAutoUpdater();
+    autoUpdater.setFeedURL = jest.fn();
+    const channels = new Map();
+    const ipcMain = { handle: jest.fn((c, h) => channels.set(c, h)) };
+    const updater = createUpdater({
+      app: { getVersion: () => "1.0.0" },
+      autoUpdater,
+      ipcMain,
+      getWindow: () => null,
+      isPackaged: true,
+      logger: { warn: () => {} },
+      feedUrl: "https://updates.example.com/",
+    });
+    expect(autoUpdater.setFeedURL).toHaveBeenCalledWith({
+      provider: "generic",
+      url: "https://updates.example.com/",
+    });
+    expect(updater.snapshot().feedHost).toBe("updates.example.com");
+  });
+
+  test("without a feed URL the packaged default feed is kept", () => {
+    const autoUpdater = makeAutoUpdater();
+    autoUpdater.setFeedURL = jest.fn();
+    makeHarness({ autoUpdater });
+    expect(autoUpdater.setFeedURL).not.toHaveBeenCalled();
+  });
+});
+
 describe("disabled environments", () => {
   test("development builds report a disabled state without touching the updater", async () => {
     const autoUpdater = makeAutoUpdater();

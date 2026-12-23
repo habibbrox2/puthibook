@@ -41,6 +41,10 @@ function createUpdater({
   isPackaged = false,
   logger = console,
   autoCheck = false,
+  // Optional generic feed URL (e.g. a Cloudflare Tunnel hostname serving
+  // latest.yml). When set, it replaces the packaged publish feed so users
+  // never see a GitHub download URL. Null keeps the packaged default.
+  feedUrl = null,
 }) {
   const currentVersion = normalizeVersion(
     app && typeof app.getVersion === "function" ? app.getVersion() : "0.0.0"
@@ -61,6 +65,7 @@ function createUpdater({
       : "Updates are available in installed builds only.",
     error: "",
     checkedAt: null,
+    feedHost: feedUrl ? safeFeedHost(feedUrl) : "",
   };
   let initialCheckTimer = null;
   let checkInterval = null;
@@ -94,12 +99,23 @@ function createUpdater({
     return snapshot();
   }
 
+  function safeFeedHost(feedUrl) {
+    try {
+      return new URL(feedUrl).host;
+    } catch (_) {
+      return "";
+    }
+  }
+
   function configure() {
     if (!enabled) return;
     try {
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = true;
       autoUpdater.allowPrerelease = false;
+      if (feedUrl && typeof autoUpdater.setFeedURL === "function") {
+        autoUpdater.setFeedURL({ provider: "generic", url: feedUrl });
+      }
     } catch (err) {
       logger.warn?.("Could not configure autoUpdater:", err);
     }

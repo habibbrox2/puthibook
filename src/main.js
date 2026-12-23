@@ -99,6 +99,20 @@ function loadAutoUpdater() {
 }
 
 const updatesDisabledByFlag = areUpdatesDisabled(process.argv);
+let bundledUpdateFeed = null;
+try {
+  bundledUpdateFeed = require("./update-feed.json");
+} catch (_) {
+  bundledUpdateFeed = null;
+}
+const { resolveUpdateFeedUrl } = require("./update-feed");
+const updateFeed = resolveUpdateFeedUrl({
+  env: process.env,
+  bundled: bundledUpdateFeed,
+});
+if (updateFeed.url) {
+  console.log(`Update feed: ${updateFeed.source} (${new URL(updateFeed.url).host})`);
+}
 const updater = createUpdater({
   app,
   autoUpdater:
@@ -107,6 +121,7 @@ const updater = createUpdater({
   getWindow: () => mainWindow,
   isPackaged: Boolean(app.isPackaged) && !updatesDisabledByFlag,
   autoCheck: true,
+  feedUrl: updateFeed.url,
 });
 
 function getIconPath() {
