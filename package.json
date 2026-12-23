@@ -3,7 +3,10 @@
     "productName": "PuthiBook",
     "version": "1.4.20",
     "description": "PuthiBook - Secure, lightweight PDF workspace for Windows",
-    "author": "PuthiBook",
+    "author": {
+        "name": "PuthiBook"
+    },
+    "copyright": "Copyright (c) 2026 PuthiBook",
     "license": "MIT",
     "homepage": "https://github.com/habibbrox2/puthibook",
     "main": "src/main.js",

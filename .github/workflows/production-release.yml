@@ -463,8 +463,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build unsigned NSIS installer
-        run: npx electron-builder --win --x64 --publish never --config.win.signAndEditExecutable=false
+      # Signs the installer when a code-signing certificate is configured
+      # (CSC_LINK + CSC_KEY_PASSWORD repository secrets). Without one the
+      # installer is built unsigned, which triggers SmartScreen's
+      # "Unknown publisher" prompt on end-user machines.
+      - name: Build NSIS installer
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:CSC_LINK) {
+            Write-Host 'Code-signing certificate configured: building a signed installer.'
+            npx electron-builder --win --x64 --publish never
+          } else {
+            Write-Host '::warning::No CSC_LINK secret: building an UNSIGNED installer (SmartScreen will show "Unknown publisher").'
+            npx electron-builder --win --x64 --publish never --config.win.signAndEditExecutable=false
+          }
+          if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
 
       - name: Verify installer and updater metadata
         shell: pwsh
