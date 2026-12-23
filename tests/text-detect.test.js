@@ -65,7 +65,17 @@ describe("textBoxForItem", () => {
       transform,
       SCALE
     );
-    expect(boxes.map((box) => box.text)).toEqual(["One", "Two"]);
+    // Same-line fragments merge into one readable line box.
+    expect(boxes.map((box) => box.text)).toEqual(["One Two"]);
+  });
+
+  test("keeps far-apart same-line fields as separate boxes", () => {
+    const boxes = textBoxesForItems(
+      [item("Left", 0, 100, 20), item("Right", 200, 100, 20)],
+      transform,
+      SCALE
+    );
+    expect(boxes.map((box) => box.text)).toEqual(["Left", "Right"]);
   });
 
   test("reports the text angle for a rotated viewport", () => {
@@ -156,7 +166,9 @@ describe("findTextLineAt", () => {
   test("joins the items on the clicked line", () => {
     const line = findTextLineAt(boxes, { x: 30, y: 190 });
     expect(line.text).toBe("The quick brown fox");
-    expect(line.boxes).toHaveLength(2);
+    // Boxes arrive pre-merged; the line still exposes its fragment boxes.
+    const fragments = line.boxes.flatMap((b) => b.boxes || [b]);
+    expect(fragments).toHaveLength(2);
     expect(line.rect.width).toBeCloseTo((60 + 45 - 10) * SCALE);
   });
 
@@ -184,6 +196,17 @@ describe("findTextLineAt", () => {
     const line = findTextLineAt(vertical, { x: 105, y: 50 });
     expect(line.text).toBe("A B");
     expect(line.boxes).toHaveLength(2);
+  });
+
+  test("merges vertical fragments into one column box", () => {
+    const { mergeLineBoxes } = require("../src/text-detect.js");
+    const merged = mergeLineBoxes([
+      { text: "A", left: 100, top: 40, width: 10, height: 20, angle: 90 },
+      { text: "B", left: 100, top: 70, width: 10, height: 20, angle: 90 },
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].text).toBe("A B");
+    expect(merged[0].height).toBe(50);
   });
 });
 

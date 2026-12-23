@@ -2663,7 +2663,7 @@ function pickImageFiles() {
  * Asks for one or more stamp images. Any supported image format works:
  * PNG/JPEG embed directly, WebP/GIF/BMP/AVIF are converted to PNG first.
  */
-async function startImageStamp(directPlacement = false) {
+async function startImageStamp(directPlacement = true) {
   if (!state.pdfDoc) return;
   if (!isEditorMode()) {
     if (modeController) modeController.enterEditorMode();
@@ -2746,22 +2746,31 @@ async function startImageStamp(directPlacement = false) {
 
 /** Place a single image directly onto the current page at a default center position. */
 async function placeImageDirectly(bytes, mimeType, kind) {
-  if (!state.pdfDoc) return;
-  // Use addImageStamp with default center positioning (0.5, 0.5) and 30% width ratio.
-  const newBytes = await addImageStamp({
-    baseBytes: state.pdfDoc,
-    pageIndex: state.currentPageIndex,
-    imageBytes: bytes,
-    mimeType,
-    xRatio: 0.5,
-    yRatio: 0.5,
-    widthRatio: 0.3,
-  });
-  markDirty(true);
-  setStatus("Image placed");
-  toast("Image placed into PDF");
-  // Reload the PDF so the new stamp appears.
-  await loadPdfFromArrayBuffer(newBytes, state.docName, null);
+  if (!state.pdfDoc) return false;
+  try {
+    // pdfViewer page numbers are 1-based; addImageStamp expects a 0-based index.
+    const pageIndex = ((pdfViewer ? Number(pdfViewer.currentPageNumber) : 1) || 1) - 1;
+    const newBytes = await addImageStamp({
+      baseBytes: state.pdfDoc,
+      pageIndex,
+      imageBytes: bytes,
+      mimeType,
+      xRatio: 0.5,
+      yRatio: 0.5,
+      widthRatio: 0.3,
+    });
+    markDirty(true);
+    setStatus("Image added to page");
+    toast("Image added into PDF");
+    // Reload the PDF so the new image appears.
+    await loadPdfFromArrayBuffer(newBytes, state.docName, null);
+    return true;
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    setStatus(`Could not add the image: ${message}`);
+    toast(`Could not add the image: ${message}`);
+    return false;
+  }
 }
 
 function cancelImageStamp() {
@@ -2802,7 +2811,11 @@ function placeNextQueuedImageDirect() {
     return;
   }
   const entry = queue[index];
-  placeImageDirectly(entry.bytes, entry.mimeType, "image").then(() => {
+  placeImageDirectly(entry.bytes, entry.mimeType, "image").then((ok) => {
+    if (!ok) {
+      clearPendingStampPlacement();
+      return;
+    }
     state.pendingStampQueueIndex = index + 1;
     placeNextQueuedImageDirect();
   });
@@ -5079,8 +5092,10 @@ function bindUi() {
   on("tool-redact", "click", () => applyEditorMode("redact", { remember: true }));
   on("tool-sign", "click", () => applyEditorMode("signature"));
   on("tool-freetext", "click", () => applyEditorMode("freetext", { remember: true }));
-  on("tool-image", "click", () => startImageStamp(false));
-  on("tool-image-direct", "click", () => startImageStamp(true));
+  // Default: add the image immediately, no Place click / stamp editor.
+  on("tool-image", "click", () => startImageStamp(true));
+  // Optional: position/resize/rotate first via the stamp editor.
+  on("tool-image-direct", "click", () => startImageStamp(false));
   on("tool-bookmark", "click", () => applyEditorMode("bookmark"));
   on("tool-attach", "click", () => applyEditorMode("attach"));
   on("tool-export", "click", () => runMenuAction(() => savePdf(), { requiresEditor: false }));

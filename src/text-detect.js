@@ -79,9 +79,60 @@ export function textBoxForItem(item, transform, scale) {
 
 /** Converts a text-content item list into display-space boxes. */
 export function textBoxesForItems(items, transform, scale) {
-  return (items || [])
+  const boxes = (items || [])
     .map((item) => textBoxForItem(item, transform, scale))
     .filter((box) => box && box.width > 0.5 && box.height > 0.5);
+  return mergeLineBoxes(boxes);
+}
+
+/** Word gap up to which neighbouring runs still read as one line. */
+const MAX_LINE_GAP_RATIO = 2.5;
+
+function joinLineText(a, b) {
+  if (!a) return b;
+  if (/[\s-]$/.test(a) || /^\s/.test(b)) return `${a}${b}`.replace(/\s+/g, " ").trim();
+  return `${a} ${b}`;
+}
+
+/**
+ * Merges adjacent same-line fragments (one box per pdf.js item/word) into a
+ * single line box, in reading order. This keeps the edit overlay readable —
+ * one box per line instead of a fragmented box per word — and makes the
+ * click target the whole line. Large gaps (separate columns/fields) split.
+ */
+export function mergeLineBoxes(boxes) {
+  if (!Array.isArray(boxes) || boxes.length < 2) return boxes || [];
+  const sorted = [...boxes].sort((a, b) => {
+    const vertical = isVertical(a) || isVertical(b);
+    if (vertical) return a.left - b.left || a.top - b.top;
+    return a.top - b.top || a.left - b.left;
+  });
+  const lines = [];
+  for (const box of sorted) {
+    const line = lines.length ? lines[lines.length - 1] : null;
+    if (line && sameLine(line, box)) {
+      const vertical = isVertical(box);
+      const gap = vertical
+        ? box.top - (line.top + line.height)
+        : box.left - (line.left + line.width);
+      const scaleRef = vertical ? Math.max(line.width, box.width) : Math.max(line.height, box.height);
+      if (gap <= Math.max(scaleRef, 1) * MAX_LINE_GAP_RATIO) {
+        const left = Math.min(line.left, box.left);
+        const top = Math.min(line.top, box.top);
+        const right = Math.max(line.left + line.width, box.left + box.width);
+        const bottom = Math.max(line.top + line.height, box.top + box.height);
+        line.left = left;
+        line.top = top;
+        line.width = right - left;
+        line.height = bottom - top;
+        line.text = joinLineText(line.text, box.text);
+        line.boxes = [...(line.boxes || []), box];
+        continue;
+      }
+    }
+    lines.push({ ...box, boxes: [box] });
+  }
+  return lines;
 }
 
 /** Same baseline tolerance pdf.js uses to decide two items share a line. */
@@ -134,7 +185,8 @@ export function findTextLineAt(boxes, point) {
 
   return {
     hit,
-    boxes: line,
+    // Flatten pre-merged line boxes back to their fragment boxes for callers.
+    boxes: line.flatMap((box) => box.boxes || [box]),
     text: line
       .map((box) => box.text)
       .join(" ")

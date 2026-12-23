@@ -1427,6 +1427,26 @@ describe("image stamp insertion", () => {
     mockState.imageBytes = null;
   });
 
+  test("Add image places directly without the stamp editor or Place click", async () => {
+    await setupStampPage();
+    mockState.api.openFileDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["C:\\img\\only.png"],
+    });
+    mockState.nextDoc = makeDoc(2);
+
+    click("tool-image");
+    await flush(12);
+
+    expect(mockPdfOps.addImageStamp).toHaveBeenCalledTimes(1);
+    const call = mockPdfOps.addImageStamp.mock.calls[0][0];
+    expect(call.pageIndex).toBe(0);
+    expect(Array.from(call.imageBytes)).toEqual(Array.from(PNG_BYTES()));
+    expect($("stamp-editor").hidden).toBe(true);
+    expect($("viewerContainer").classList.contains("stamp-mode")).toBe(false);
+    expect($("toast").textContent).toMatch(/added/i);
+  });
+
   test("multi-selects from the Image tool and adds every queued image", async () => {
     const pageEl = await setupStampPage();
     expect($("image-picker").multiple).toBe(true);
@@ -1438,7 +1458,7 @@ describe("image stamp insertion", () => {
       .mockImplementationOnce(async () => ({ buffer: PNG_BYTES(), name: "one.png" }))
       .mockImplementationOnce(async () => ({ buffer: JPEG_BYTES(), name: "two.jpg" }));
 
-    click("tool-image");
+    click("tool-image-direct");
     await flush(8);
 
     expect(mockState.api.openFileDialog).toHaveBeenCalledWith(
@@ -1496,7 +1516,7 @@ describe("image stamp insertion", () => {
       filePaths: ["C:\\img\\only.png"],
     });
 
-    click("tool-image");
+    click("tool-image-direct");
     await flush(8);
     expect($("status-text").textContent).not.toMatch(/Image \d of \d/i);
 
@@ -1520,7 +1540,7 @@ describe("image stamp insertion", () => {
     });
     mockPdfOps.addImageStamp.mockRejectedValueOnce(new Error("disk full"));
 
-    click("tool-image");
+    click("tool-image-direct");
     await flush(8);
     clickPage(pageEl);
     await flush(8);
@@ -1545,7 +1565,7 @@ describe("image stamp insertion", () => {
       filePaths: ["C:\\img\\one.png", "C:\\img\\two.png"],
     });
 
-    click("tool-image");
+    click("tool-image-direct");
     await flush(8);
     clickPage(pageEl);
     await flush(8);
@@ -1572,7 +1592,7 @@ describe("image stamp insertion", () => {
       filePaths: ["C:\\img\\one.png", "C:\\img\\two.png"],
     });
 
-    click("tool-image");
+    click("tool-image-direct");
     await flush(8);
     expect($("viewerContainer").classList.contains("stamp-mode")).toBe(true);
 
