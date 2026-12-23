@@ -94,6 +94,17 @@ function joinLineText(a, b) {
   return `${a} ${b}`;
 }
 
+/** Gap between two same-line boxes, measured in reading order. */
+function lineGap(a, b) {
+  return isVertical(b) ? b.top - (a.top + a.height) : b.left - (a.left + a.width);
+}
+
+/** True when `b` follows `a` closely enough to read as the same line. */
+function withinLineGap(a, b) {
+  const scaleRef = isVertical(b) ? Math.max(a.width, b.width) : Math.max(a.height, b.height);
+  return lineGap(a, b) <= Math.max(scaleRef, 1) * MAX_LINE_GAP_RATIO;
+}
+
 /**
  * Merges adjacent same-line fragments (one box per pdf.js item/word) into a
  * single line box, in reading order. This keeps the edit overlay readable —
@@ -110,25 +121,18 @@ export function mergeLineBoxes(boxes) {
   const lines = [];
   for (const box of sorted) {
     const line = lines.length ? lines[lines.length - 1] : null;
-    if (line && sameLine(line, box)) {
-      const vertical = isVertical(box);
-      const gap = vertical
-        ? box.top - (line.top + line.height)
-        : box.left - (line.left + line.width);
-      const scaleRef = vertical ? Math.max(line.width, box.width) : Math.max(line.height, box.height);
-      if (gap <= Math.max(scaleRef, 1) * MAX_LINE_GAP_RATIO) {
-        const left = Math.min(line.left, box.left);
-        const top = Math.min(line.top, box.top);
-        const right = Math.max(line.left + line.width, box.left + box.width);
-        const bottom = Math.max(line.top + line.height, box.top + box.height);
-        line.left = left;
-        line.top = top;
-        line.width = right - left;
-        line.height = bottom - top;
-        line.text = joinLineText(line.text, box.text);
-        line.boxes = [...(line.boxes || []), box];
-        continue;
-      }
+    if (line && sameLine(line, box) && withinLineGap(line, box)) {
+      const left = Math.min(line.left, box.left);
+      const top = Math.min(line.top, box.top);
+      const right = Math.max(line.left + line.width, box.left + box.width);
+      const bottom = Math.max(line.top + line.height, box.top + box.height);
+      line.left = left;
+      line.top = top;
+      line.width = right - left;
+      line.height = bottom - top;
+      line.text = joinLineText(line.text, box.text);
+      line.boxes = [...(line.boxes || []), box];
+      continue;
     }
     lines.push({ ...box, boxes: [box] });
   }
@@ -175,9 +179,18 @@ export function findTextLineAt(boxes, point) {
   if (!hit) return null;
 
   const vertical = isVertical(hit);
-  const line = boxes
+  const onBaseline = boxes
     .filter((box) => sameLine(box, hit))
     .sort((a, b) => (vertical ? a.top - b.top : a.left - b.left));
+
+  // Keep only the contiguous run around the hit: a distant same-baseline box
+  // (another column, another signature block) is a different line.
+  let first = onBaseline.indexOf(hit);
+  let last = first;
+  while (first > 0 && withinLineGap(onBaseline[first - 1], onBaseline[first])) first -= 1;
+  while (last < onBaseline.length - 1 && withinLineGap(onBaseline[last], onBaseline[last + 1])) last += 1;
+  const line = onBaseline.slice(first, last + 1);
+
   const left = Math.min(...line.map((box) => box.left));
   const right = Math.max(...line.map((box) => box.left + box.width));
   const top = Math.min(...line.map((box) => box.top));

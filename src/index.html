@@ -572,8 +572,14 @@
       }
       .editor-tool-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         gap: 8px;
+      }
+      .editor-tool-grid .tool-btn .label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .editor-tool-grid .tool-btn {
         width: 100%;

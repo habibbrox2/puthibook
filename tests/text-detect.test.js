@@ -177,6 +177,19 @@ describe("findTextLineAt", () => {
     expect(findTextLineAt([], { x: 0, y: 0 })).toBeNull();
   });
 
+  test("does not join a distant same-baseline box into the clicked line", () => {
+    // Two fragments 40px apart plus a separate block far to the right on the
+    // same baseline (like two signature seals on one row).
+    const row = [
+      { text: "Assistant to Registrar", left: 10, top: 100, width: 120, height: 14, angle: 0 },
+      { text: "(Preparation, Verification)", left: 10, top: 116, width: 140, height: 14, angle: 0 },
+      { text: "Registrar", left: 600, top: 101, width: 60, height: 14, angle: 0 },
+    ];
+    const line = findTextLineAt(row, { x: 20, y: 106 });
+    expect(line.text).toBe("Assistant to Registrar");
+    expect(line.rect.width).toBeCloseTo(120);
+  });
+
   test("tolerates a click near the top or bottom edge of the line", () => {
     expect(findTextLineAt(boxes, { x: 30, y: 181 })).not.toBeNull();
     expect(findTextLineAt(boxes, { x: 30, y: 201 })).not.toBeNull();
