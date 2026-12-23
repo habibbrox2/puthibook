@@ -216,6 +216,7 @@ describe("IPC registration", () => {
       "puthibook:update-check",
       "puthibook:update-download",
       "puthibook:update-install",
+      "puthibook:update-set-auto",
       "puthibook:update-status",
     ]);
   });

@@ -98,6 +98,7 @@ const state = {
   dirty: false,
   shellEnabled: false,
   directPlacement: false,
+  zoomMode: "auto",
 };
 
 /**
@@ -821,6 +822,17 @@ function updateUi() {
     const scale = (pdfViewer ? pdfViewer.currentScale : state.scale) || 1;
     el.zoomLabel.textContent = `${Math.round(scale * 100)}%`;
   }
+  if (el.zoomSelect && document.activeElement !== el.zoomSelect) {
+    // Reflect the active zoom mode: auto/fit presets or a numeric level.
+    if (state.zoomMode === "auto" || state.zoomMode === "page-fit" || state.zoomMode === "page-width") {
+      el.zoomSelect.value = state.zoomMode;
+    } else {
+      const scale = pdfViewer ? pdfViewer.currentScale : 1;
+      const presets = ["0.5", "0.75", "1", "1.25", "1.5", "2", "4"];
+      const match = presets.find((p) => Math.abs(Number(p) - scale) < 0.001);
+      el.zoomSelect.value = match || "";
+    }
+  }
   if (el.fileName) {
     el.fileName.textContent = state.fileName || "No document open";
     el.fileName.title = state.fileName || "";
@@ -841,6 +853,7 @@ function updateUi() {
     el.btnZoomIn,
     el.btnZoomOut,
     el.btnFit,
+    el.zoomSelect,
     el.btnPrint,
     el.btnSetBackground,
     el.btnCrop,
@@ -869,6 +882,7 @@ function updateUi() {
     el.toolFreetext,
     el.toolSign,
     el.toolImage,
+    el.toolImageDirect,
     el.toolBookmark,
     el.toolAttach,
     el.toolExport,
@@ -1379,11 +1393,43 @@ function gotoPage(value) {
 function zoomIn() {
   if (!pdfViewer || !state.pdfDoc) return;
   pdfViewer.currentScale = Math.min((pdfViewer.currentScale || 1) + 0.1, 4);
+  state.zoomMode = pdfViewer.currentScale;
+  syncZoomSelect();
 }
 
 function zoomOut() {
   if (!pdfViewer || !state.pdfDoc) return;
   pdfViewer.currentScale = Math.max((pdfViewer.currentScale || 1) - 0.1, 0.3);
+  state.zoomMode = pdfViewer.currentScale;
+  syncZoomSelect();
+}
+
+function syncZoomSelect() {
+  if (el.zoomSelect) updateUi();
+}
+
+/**
+ * Applies a zoom-dropdown choice. "auto" detects the viewer size and
+ * fits the page width (re-applied on window resize); "page-fit" and
+ * "page-width" use pdf.js' built-in scale values; anything else is a
+ * numeric scale.
+ */
+function applyZoomSelection(value) {
+  if (!pdfViewer || !state.pdfDoc) return;
+  if (value === "auto") {
+    state.zoomMode = "auto";
+    pdfViewer.currentScaleValue = "page-width";
+  } else if (value === "page-fit" || value === "page-width") {
+    state.zoomMode = value;
+    pdfViewer.currentScaleValue = value;
+  } else {
+    const scale = Number(value);
+    if (Number.isFinite(scale) && scale > 0) {
+      state.zoomMode = scale;
+      pdfViewer.currentScale = scale;
+    }
+  }
+  updateUi();
 }
 
 /** Zoom in/out via mouse wheel while holding Ctrl */
@@ -1401,7 +1447,9 @@ function onViewerWheel(event) {
 
 function fitWidth() {
   if (!pdfViewer || !state.pdfDoc) return;
+  state.zoomMode = "page-width";
   pdfViewer.currentScaleValue = "page-width";
+  updateUi();
 }
 
 const PRINT_RENDER_SCALE = 1.5;
@@ -2200,6 +2248,9 @@ function loadSettings() {
     font: saved.font || "Nirmala UI",
     fontSize: Number(saved.fontSize) > 0 ? Number(saved.fontSize) : 14,
     directImage: saved.directImage !== false,
+    autoCheck: saved.autoCheck !== false,
+    autoDownload: Boolean(saved.autoDownload),
+    autoInstall: Boolean(saved.autoInstall),
     ...saved,
   };
   state.directPlacement = Boolean(settings.directImage);
@@ -2224,6 +2275,56 @@ function applySettings(settings) {
   freetextFormatState.fontSize = settings.fontSize;
   if (el.textSize) el.textSize.value = String(settings.fontSize);
   state.directPlacement = Boolean(settings.directImage);
+  // Push auto-update toggles to the main-process updater.
+  const api = window.puthibookApi;
+  if (api && typeof api.setAutoUpdateOptions === "function") {
+    api.setAutoUpdateOptions({
+      autoCheck: settings.autoCheck !== false,
+      autoDownload: Boolean(settings.autoDownload),
+      autoInstall: Boolean(settings.autoInstall),
+    }).catch(() => {});
+  }
+}
+
+/** Fills the Settings "Current file details" section from the open PDF. */
+async function refreshSettingsFileDetails() {
+  const host = document.getElementById("settings-file-details");
+  if (!host) return;
+  host.textContent = "";
+  const addRow = (label, value) => {
+    if (!value) return;
+    const row = document.createElement("div");
+    row.textContent = `${label}: ${value}`;
+    host.appendChild(row);
+  };
+  if (!state.pdfDoc) {
+    host.textContent = "No document open.";
+    return;
+  }
+  addRow("File", state.docName || state.fileName || "");
+  addRow("Location", (state.currentFilePath || "").replace(/[^\\/]+$/, ""));
+  try {
+    const bytes = await getWorkingBytes();
+    addRow("File size", formatFileSize(bytes ? bytes.byteLength : 0));
+    const api = window.puthibookApi;
+    if (api && typeof api.getMetadata === "function") {
+      const meta = await api.getMetadata(bytes);
+      if (meta) {
+        addRow("Title", meta.title);
+        addRow("Author", meta.author);
+        addRow("Subject", meta.subject);
+        addRow("Keywords", meta.keywords);
+        addRow("Producer", meta.producer);
+        addRow("PDF version", meta.version);
+        addRow("Pages", meta.pageCount ? String(meta.pageCount) : "");
+        addRow("Created", formatDocDate(meta.creationDate));
+        addRow("Modified", formatDocDate(meta.modificationDate));
+      }
+    }
+  } catch (_) {
+    /* details are best-effort */
+  }
+  if (!host.childNodes.length) host.textContent = "No details available.";
 }
 
 function openSettings() {
@@ -2245,6 +2346,13 @@ function openSettings() {
   if (sizeSel) sizeSel.value = String(settings.fontSize);
   if (themeSel) themeSel.value = document.documentElement.dataset.theme || "light";
   if (directBox) directBox.checked = Boolean(settings.directImage);
+  const autoCheckBox = document.getElementById("settings-auto-check");
+  const autoDownloadBox = document.getElementById("settings-auto-download");
+  const autoInstallBox = document.getElementById("settings-auto-install");
+  if (autoCheckBox) autoCheckBox.checked = settings.autoCheck !== false;
+  if (autoDownloadBox) autoDownloadBox.checked = Boolean(settings.autoDownload);
+  if (autoInstallBox) autoInstallBox.checked = Boolean(settings.autoInstall);
+  void refreshSettingsFileDetails();
   modal.hidden = false;
   modal.classList.add("open");
   const btn = document.getElementById("btn-settings");
@@ -2266,7 +2374,15 @@ function saveSettings() {
   const fontSize = Number(document.getElementById("settings-fontsize")?.value) || 14;
   const directImage = Boolean(document.getElementById("settings-direct-image")?.checked);
   const theme = document.getElementById("settings-theme")?.value;
-  const settings = { ...loadSettings(), font, fontSize, directImage };
+  const settings = {
+    ...loadSettings(),
+    font,
+    fontSize,
+    directImage,
+    autoCheck: Boolean(document.getElementById("settings-auto-check")?.checked),
+    autoDownload: Boolean(document.getElementById("settings-auto-download")?.checked),
+    autoInstall: Boolean(document.getElementById("settings-auto-install")?.checked),
+  };
   persistSettings(settings);
   applySettings(settings);
   if ((theme === "light" || theme === "dark") && document.documentElement.dataset.theme !== theme) {
@@ -5130,6 +5246,7 @@ function bindUi() {
   el.pageIndicator = $("page-indicator");
   el.pageInput = $("page-input");
   el.zoomLabel = $("zoom-label");
+  el.zoomSelect = $("zoom-select");
   el.statusText = $("status-text");
   el.searchInput = $("search-input");
   el.searchCount = $("search-count");
@@ -5310,6 +5427,13 @@ function bindUi() {
   on("btn-zoom-in", "click", zoomIn);
   on("btn-zoom-out", "click", zoomOut);
   on("btn-fit", "click", fitWidth);
+  on("zoom-select", "change", () => applyZoomSelection(el.zoomSelect && el.zoomSelect.value));
+  // Auto zoom re-fits whenever the window size changes.
+  window.addEventListener("resize", () => {
+    if (state.zoomMode === "auto" && pdfViewer && state.pdfDoc) {
+      pdfViewer.currentScaleValue = "page-width";
+    }
+  });
   on("btn-close-doc", "click", async () => {
     await destroyCurrentDocument();
     UndoRedo.reset();

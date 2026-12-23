@@ -53,6 +53,16 @@ function createUpdater({
     isPackaged && autoUpdater && typeof autoUpdater.checkForUpdates === "function"
   );
 
+  // Auto-update behaviour, controlled from Settings (renderer -> IPC).
+  // Defaults preserve the previous manual flow; Settings can turn each
+  // stage on: auto-check on schedule, auto-download when available,
+  // auto-install (restart) once downloaded.
+  let autoOptions = {
+    autoCheck: Boolean(autoCheck),
+    autoDownload: false,
+    autoInstall: false,
+  };
+
   let state = {
     status: enabled ? UPDATE_STATUS.IDLE : UPDATE_STATUS.DISABLED,
     currentVersion,
@@ -66,6 +76,9 @@ function createUpdater({
     error: "",
     checkedAt: null,
     feedHost: feedUrl ? safeFeedHost(feedUrl) : "",
+    autoCheck: autoOptions.autoCheck,
+    autoDownload: autoOptions.autoDownload,
+    autoInstall: autoOptions.autoInstall,
   };
   let initialCheckTimer = null;
   let checkInterval = null;
@@ -110,6 +123,9 @@ function createUpdater({
   function configure() {
     if (!enabled) return;
     try {
+      // autoDownload stays false at the electron-updater level even in
+      // auto mode: we trigger downloadUpdate() ourselves after the
+      // update-available event so progress/state broadcasts stay ours.
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = true;
       autoUpdater.allowPrerelease = false;
@@ -229,6 +245,10 @@ function createUpdater({
         error: "",
         checkedAt: Date.now(),
       });
+      if (autoOptions.autoDownload) {
+        // Settings: auto-download as soon as an update is found.
+        download();
+      }
     });
 
     autoUpdater.on("update-not-available", (info) => {
@@ -262,6 +282,10 @@ function createUpdater({
         message: "Update downloaded. Restart PuthiBook to finish installing.",
         error: "",
       });
+      if (autoOptions.autoInstall) {
+        // Settings: auto-install (restart) right after download.
+        install();
+      }
     });
 
     autoUpdater.on("error", (err) => {
@@ -282,10 +306,51 @@ function createUpdater({
     ipcMain.handle("puthibook:update-check", () => check());
     ipcMain.handle("puthibook:update-download", () => download());
     ipcMain.handle("puthibook:update-install", () => install());
+    ipcMain.handle("puthibook:update-set-auto", (_event, options) =>
+      setAutoOptions(options || {})
+    );
+  }
+
+  /**
+   * Applies auto-update toggles from Settings. Turning auto-check off
+   * stops the timers; turning it on starts checking immediately.
+   * If an update/download is already pending, the newly enabled stage
+   * runs right away (available -> download -> install chain).
+   */
+  function setAutoOptions(options) {
+    autoOptions = {
+      autoCheck: Boolean(options.autoCheck),
+      autoDownload: Boolean(options.autoDownload),
+      autoInstall: Boolean(options.autoInstall),
+    };
+    setState({
+      autoCheck: autoOptions.autoCheck,
+      autoDownload: autoOptions.autoDownload,
+      autoInstall: autoOptions.autoInstall,
+    });
+    if (!autoOptions.autoCheck) {
+      if (initialCheckTimer) clearTimeout(initialCheckTimer);
+      if (checkInterval) clearInterval(checkInterval);
+      initialCheckTimer = null;
+      checkInterval = null;
+    } else {
+      scheduleAutoCheck();
+      if (enabled && state.status === UPDATE_STATUS.IDLE) check();
+    }
+    if (autoOptions.autoDownload && state.status === UPDATE_STATUS.AVAILABLE) {
+      download();
+    } else if (
+      autoOptions.autoDownload &&
+      autoOptions.autoInstall &&
+      state.status === UPDATE_STATUS.DOWNLOADED
+    ) {
+      install();
+    }
+    return snapshot();
   }
 
   function scheduleAutoCheck() {
-    if (!enabled || !autoCheck || initialCheckTimer || checkInterval) return;
+    if (!enabled || !autoOptions.autoCheck || initialCheckTimer || checkInterval) return;
 
     initialCheckTimer = setTimeout(() => {
       initialCheckTimer = null;
@@ -315,6 +380,7 @@ function createUpdater({
     check,
     download,
     install,
+    setAutoOptions,
     scheduleAutoCheck,
     dispose() {
       if (initialCheckTimer) clearTimeout(initialCheckTimer);

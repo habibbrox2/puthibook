@@ -191,6 +191,14 @@ const api = {
     return ipcRenderer.invoke("puthibook:update-status");
   },
 
+  setAutoUpdateOptions: async (options) => {
+    return ipcRenderer.invoke("puthibook:update-set-auto", {
+      autoCheck: Boolean(options && options.autoCheck),
+      autoDownload: Boolean(options && options.autoDownload),
+      autoInstall: Boolean(options && options.autoInstall),
+    });
+  },
+
   checkForUpdates: async () => {
     return ipcRenderer.invoke("puthibook:update-check");
   },

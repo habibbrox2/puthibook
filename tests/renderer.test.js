@@ -307,6 +307,7 @@ beforeAll(async () => {
       currentVersion: "1.0.0",
       message: "Downloading update…",
     })),
+    setAutoUpdateOptions: jest.fn(async () => ({})),
     installUpdate: jest.fn(async () => ({
       status: "downloaded",
       percent: 100,
@@ -911,6 +912,42 @@ describe("page operations", () => {
     await flush(4);
     expect($("font-select").value).toBe("SutonnyMJ");
     expect(JSON.parse(localStorage.getItem("puthibook.settings.v1")).font).toBe("SutonnyMJ");
+  });
+
+  test("zoom dropdown offers Auto/Fit/percent and applies numeric zoom", async () => {
+    await openDoc("zoom.pdf", 2);
+    const select = $("zoom-select");
+    expect(select).toBeTruthy();
+    expect(select.disabled).toBe(false);
+    expect([...select.options].map((o) => o.value)).toContain("auto");
+    // The mock pdfViewer records scale changes on the viewer object.
+    select.value = "1.5";
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await flush(2);
+    expect(mockState.viewer.currentScale).toBe(1.5);
+  });
+
+  test("Settings auto-update toggles are persisted and sent to main", async () => {
+    click("btn-settings");
+    await flush(4);
+    document.getElementById("settings-auto-download").checked = true;
+    document.getElementById("settings-auto-install").checked = true;
+    click("settings-save");
+    await flush(4);
+    expect(mockState.api.setAutoUpdateOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ autoDownload: true, autoInstall: true })
+    );
+    const saved = JSON.parse(localStorage.getItem("puthibook.settings.v1"));
+    expect(saved.autoDownload).toBe(true);
+  });
+
+  test("Editor mode enables Edit text and Image tools", async () => {
+    await openDoc("tools.pdf", 2);
+    enterEditorMode();
+    await flush(4);
+    expect($("tool-edittext").disabled).toBe(false);
+    expect($("tool-image").disabled).toBe(false);
+    expect($("tool-image-direct").disabled).toBe(false);
   });
 
   test("Document properties is reachable from the Pages menu", async () => {

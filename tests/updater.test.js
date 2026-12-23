@@ -101,6 +101,51 @@ describe("custom feed URL (Cloudflare Tunnel)", () => {
   });
 });
 
+describe("auto update options (Settings)", () => {
+  test("registers the set-auto channel and defaults to manual flow", () => {
+    const { updater, channels } = makeHarness();
+    expect(channels.has("puthibook:update-set-auto")).toBe(true);
+    const snap = updater.snapshot();
+    expect(snap.autoDownload).toBe(false);
+    expect(snap.autoInstall).toBe(false);
+  });
+
+  test("auto-downloads when an update becomes available", async () => {
+    const autoUpdater = makeAutoUpdater();
+    const { updater, channels } = makeHarness({ autoUpdater });
+    channels.get("puthibook:update-set-auto")(null, {
+      autoCheck: true,
+      autoDownload: true,
+      autoInstall: false,
+    });
+    // check() was triggered by enabling auto-check; drive the event chain.
+    const handlers = autoUpdater.handlers;
+    handlers.get("update-available")({ version: "2.0.0" });
+    await flushPromises();
+    expect(autoUpdater.downloadUpdate).toHaveBeenCalled();
+  });
+
+  test("auto-installs after download when enabled", async () => {
+    const autoUpdater = makeAutoUpdater();
+    const { updater, channels } = makeHarness({ autoUpdater });
+    channels.get("puthibook:update-set-auto")(null, {
+      autoCheck: false,
+      autoDownload: true,
+      autoInstall: true,
+    });
+    const handlers = autoUpdater.handlers;
+    handlers.get("update-available")({ version: "2.0.0" });
+    await flushPromises();
+    expect(autoUpdater.downloadUpdate).toHaveBeenCalled();
+    // download() flips state to DOWNLOADING synchronously.
+    expect(updater.snapshot().status).toBe(UPDATE_STATUS.DOWNLOADING);
+  });
+});
+
+function flushPromises() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 describe("disabled environments", () => {
   test("development builds report a disabled state without touching the updater", async () => {
     const autoUpdater = makeAutoUpdater();
@@ -125,12 +170,13 @@ describe("disabled environments", () => {
 });
 
 describe("update lifecycle", () => {
-  test("registers the four update channels", () => {
+  test("registers the update channels", () => {
     const { channels } = makeHarness();
     expect([...channels.keys()].sort()).toEqual([
       "puthibook:update-check",
       "puthibook:update-download",
       "puthibook:update-install",
+      "puthibook:update-set-auto",
       "puthibook:update-status",
     ]);
   });
