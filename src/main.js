@@ -817,11 +817,87 @@ function assertMetadataSource(bytes) {
 handleIpc("puthibook:get-metadata", async (event, payload) => {
   const bytes = payload && payload.bytes;
   assertMetadataSource(bytes);
-  const { PDFDocument } = require("pdf-lib");
-  const doc = await PDFDocument.load(toBuffer(bytes), { ignoreEncryption: true });
+  const { PDFDocument, PDFName, PDFDict } = require("pdf-lib");
+  const buf = toBuffer(bytes);
+  const doc = await PDFDocument.load(buf, { ignoreEncryption: true });
   const text = (value) => (typeof value === "string" ? value : "");
   const date = (value) =>
     value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString() : "";
+
+  // PDF header version (e.g. "1.4"), Acrobat's "PDF Version".
+  const header = Buffer.from(buf.slice(0, 32)).toString("latin1");
+  const versionMatch = /%PDF-(\d+\.\d+)/.exec(header);
+  const version = versionMatch ? versionMatch[1] : "";
+
+  // Fonts used across pages (BaseFont names), de-duplicated.
+  const fonts = [];
+  try {
+    const seen = new Set();
+    for (const page of doc.getPages()) {
+      const resources = page.node.Resources();
+      const fontDict =
+        resources instanceof PDFDict ? resources.get(PDFName.of("Font")) : undefined;
+      if (fontDict instanceof PDFDict) {
+        for (const ref of fontDict.values()) {
+          const font = doc.context.lookup(ref);
+          if (font instanceof PDFDict) {
+            const base = font.get(PDFName.of("BaseFont"));
+            const name = base ? String(base).replace(/^\//, "").split("+").pop() : "";
+            const subtype = font.get(PDFName.of("Subtype"));
+            const type = subtype ? String(subtype).replace(/^\//, "") : "";
+            const label = [name, type].filter(Boolean).join(" · ");
+            if (label && !seen.has(label)) {
+              seen.add(label);
+              fonts.push(label);
+            }
+          }
+        }
+      }
+    }
+  } catch (_) {
+    /* font list is best-effort */
+  }
+
+  let pageSize = null;
+  try {
+    const first = doc.getPage(0);
+    const { width, height } = first.getSize();
+    pageSize = { width, height };
+  } catch (_) {
+    /* single/multi-page size is best-effort */
+  }
+
+  let tagged = false;
+  try {
+    const markInfo = doc.catalog.get(PDFName.of("MarkInfo"));
+    const dict = markInfo ? doc.context.lookup(markInfo) : undefined;
+    tagged = Boolean(dict instanceof PDFDict && dict.get(PDFName.of("Marked")));
+  } catch (_) {
+    /* untagged unless proven otherwise */
+  }
+
+  // Custom info-dictionary keys beyond the standard five.
+  const custom = {};
+  try {
+    const standard = new Set(["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"]);
+    const info = doc.context.trailerInfo && doc.context.trailerInfo.Info;
+    const dict = info ? doc.context.lookup(info) : undefined;
+    if (dict instanceof PDFDict) {
+      for (const [key, value] of dict.entries()) {
+        const name = key.decodeText();
+        if (!standard.has(name)) {
+          try {
+            custom[name] = String(doc.context.lookup(value));
+          } catch (_) {
+            /* skip non-text values */
+          }
+        }
+      }
+    }
+  } catch (_) {
+    /* custom properties are best-effort */
+  }
+
   return {
     title: text(doc.getTitle()),
     author: text(doc.getAuthor()),
@@ -831,6 +907,14 @@ handleIpc("puthibook:get-metadata", async (event, payload) => {
     creator: text(doc.getCreator()),
     creationDate: date(doc.getCreationDate()),
     modificationDate: date(doc.getModificationDate()),
+    version,
+    pageCount: doc.getPageCount(),
+    pageSize,
+    fonts,
+    tagged,
+    encrypted: Boolean(doc.isEncrypted),
+    linearized: /\/Linearized\b/.test(Buffer.from(buf.slice(0, 4096)).toString("latin1")),
+    custom,
   };
 });
 

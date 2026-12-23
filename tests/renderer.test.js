@@ -889,6 +889,24 @@ describe("page operations", () => {
     expect(document.getElementById("metadata-modal")).toBeTruthy();
   });
 
+  test("Document properties dialog has Acrobat-style tabs and editable fields", async () => {
+    await openDoc("props.pdf", 2);
+    enterEditorMode();
+    click("menu-metadata");
+    await flush(6);
+    const modal = document.getElementById("metadata-modal");
+    expect(modal.querySelector('[data-panel="Description"]')).toBeTruthy();
+    expect(modal.querySelector('[data-panel="Advanced"]')).toBeTruthy();
+    expect(document.getElementById("metadata-title")).toBeTruthy();
+    expect(document.getElementById("metadata-keywords")).toBeTruthy();
+    expect(document.getElementById("adv-producer")).toBeTruthy();
+    expect(document.getElementById("adv-pages")).toBeTruthy();
+    // Switching to Advanced reveals the read-only section.
+    modal.querySelector('[data-tab="Advanced"]').click();
+    expect(modal.querySelector('[data-panel="Advanced"]').hidden).toBe(false);
+    expect(modal.querySelector('[data-panel="Description"]').hidden).toBe(true);
+  });
+
   test("structural actions stay disabled without a document", async () => {
     click("btn-close-doc");
     await flush(4);

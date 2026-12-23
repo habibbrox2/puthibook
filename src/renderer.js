@@ -417,47 +417,158 @@ function showMetadataEditor() {
   openMetadataDialog();
 }
 
+function formatDocDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    day: "2-digit", month: "short", year: "2-digit",
+    hour: "numeric", minute: "2-digit", second: "2-digit",
+  });
+}
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  const kb = bytes / 1024;
+  const shown = kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb.toFixed(2)} KB`;
+  return `${shown} (${bytes.toLocaleString()} Bytes)`;
+}
+
 async function openMetadataDialog() {
   if (!el.metadataModal) {
-    // Create metadata editor UI
     const modal = document.createElement("div");
     modal.id = "metadata-modal";
     modal.className = "modal-backdrop";
-    modal.innerHTML = "<div class=\"modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"metadata-heading\"><div class=\"modal-header\"><span id=\"metadata-heading\">Document Metadata</span><button class=\"btn-secondary\" id=\"metadata-close\" type=\"button\">Close</button></div><div class=\"modal-body\"><div class=\"modal-field\"><label for=\"metadata-title\">Title</label><input type=\"text\" id=\"metadata-title\" placeholder=\"Document title\" /></div><div class=\"modal-field\"><label for=\"metadata-author\">Author</label><input type=\"text\" id=\"metadata-author\" placeholder=\"Author name\" /></div><div class=\"modal-field\"><label for=\"metadata-subject\">Subject</label><input type=\"text\" id=\"metadata-subject\" placeholder=\"Document subject\" /></div></div><div class=\"modal-actions\"><button class=\"btn-secondary\" id=\"metadata-cancel\" type=\"button\">Cancel</button><button class=\"btn-primary\" id=\"metadata-save\" type=\"button\">Save</button></div></div>";
+    modal.innerHTML = `
+      <div class="modal docprops-modal" role="dialog" aria-modal="true" aria-labelledby="metadata-heading">
+        <div class="modal-header"><span id="metadata-heading">Document Properties</span>
+          <button class="btn-secondary" id="metadata-close" type="button">Close</button></div>
+        <div class="docprops-tabs" role="tablist" aria-label="Document property sections">
+          ${["Description", "Security", "Fonts", "Initial View", "Custom", "Advanced"].map((t, i) =>
+            `<button type="button" role="tab" data-tab="${t}" aria-selected="${i === 0}" class="${i === 0 ? "active" : ""}">${t}</button>`).join("")}
+        </div>
+        <div class="modal-body docprops-body">
+          <section class="docprops-panel" data-panel="Description">
+            <div class="docprops-row"><span>File:</span><span id="prop-file"></span></div>
+            <div class="modal-field"><label for="metadata-title">Title:</label><input type="text" id="metadata-title" /></div>
+            <div class="modal-field"><label for="metadata-author">Author:</label><input type="text" id="metadata-author" /></div>
+            <div class="modal-field"><label for="metadata-subject">Subject:</label><input type="text" id="metadata-subject" /></div>
+            <div class="modal-field"><label for="metadata-keywords">Keywords:</label><textarea id="metadata-keywords" rows="3"></textarea></div>
+            <div class="docprops-row"><span>Created:</span><span id="prop-created"></span>
+              <button class="btn-secondary" id="prop-more" type="button">Additional Metadata…</button></div>
+            <div class="docprops-row"><span>Modified:</span><span id="prop-modified"></span></div>
+            <div class="docprops-row"><span>Application:</span><span id="prop-application"></span></div>
+          </section>
+          <section class="docprops-panel" data-panel="Security" hidden>
+            <div class="docprops-row"><span>Security Method:</span><span id="sec-method"></span></div>
+            <p class="docprops-note">PuthiBook shows security status only; it does not add or remove PDF passwords/permissions. Open the file in a dedicated security tool to change encryption.</p>
+          </section>
+          <section class="docprops-panel" data-panel="Fonts" hidden>
+            <div id="prop-fonts" class="docprops-list">No font information.</div>
+          </section>
+          <section class="docprops-panel" data-panel="Initial View" hidden>
+            <div class="docprops-row"><span>Page Layout:</span><span id="iv-layout">Single Page</span></div>
+            <div class="docprops-row"><span>Bookmarks and Page:</span><span id="iv-bookmarks">None specified</span></div>
+            <p class="docprops-note">Initial-view settings are read-only in PuthiBook. Page layout follows the current view mode.</p>
+          </section>
+          <section class="docprops-panel" data-panel="Custom" hidden>
+            <div id="prop-custom" class="docprops-list">No custom properties.</div>
+          </section>
+          <section class="docprops-panel" data-panel="Advanced" hidden>
+            <div class="docprops-row"><span>PDF Producer:</span><span id="adv-producer"></span></div>
+            <div class="docprops-row"><span>PDF Version:</span><span id="adv-version"></span></div>
+            <div class="docprops-row"><span>Location:</span><span id="adv-location"></span></div>
+            <div class="docprops-row"><span>File Size:</span><span id="adv-size"></span></div>
+            <div class="docprops-row"><span>Page Size:</span><span id="adv-pagesize"></span></div>
+            <div class="docprops-row"><span>Number of Pages:</span><span id="adv-pages"></span></div>
+            <div class="docprops-row"><span>Tagged PDF:</span><span id="adv-tagged"></span></div>
+            <div class="docprops-row"><span>Fast Web View:</span><span id="adv-fastweb"></span></div>
+          </section>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="metadata-cancel" type="button">Cancel</button>
+          <button class="btn-primary" id="metadata-save" type="button">OK</button>
+        </div>
+      </div>`;
     document.body.appendChild(modal);
 
-    // Add event listeners
-    const saveBtn = document.getElementById("metadata-save");
-    const cancelBtn = document.getElementById("metadata-cancel");
-    const closeBtn = document.getElementById("metadata-close");
-
-    if (saveBtn) {
-      saveBtn.addEventListener("click", () => saveMetadata());
-    }
-    if (cancelBtn) {
-      cancelBtn.addEventListener("click", () => closeMetadataEditor());
-    }
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => closeMetadataEditor());
-    }
-    // Close on modal click outside
+    modal.querySelectorAll(".docprops-tabs [data-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        modal.querySelectorAll("[data-tab]").forEach((t) => {
+          t.classList.toggle("active", t === tab);
+          t.setAttribute("aria-selected", String(t === tab));
+        });
+        modal.querySelectorAll("[data-panel]").forEach((p) => {
+          p.hidden = p.dataset.panel !== tab.dataset.tab;
+        });
+      });
+    });
+    document.getElementById("metadata-save")?.addEventListener("click", () => saveMetadata());
+    document.getElementById("metadata-cancel")?.addEventListener("click", () => closeMetadataEditor());
+    document.getElementById("metadata-close")?.addEventListener("click", () => closeMetadataEditor());
+    document.getElementById("prop-more")?.addEventListener("click", () => {
+      modal.querySelector("[data-tab='Advanced']")?.click();
+    });
     modal.addEventListener("click", (e) => {
       if (e.target === modal) closeMetadataEditor();
     });
   }
   openModal("metadata-modal");
-  // Pre-fill the current properties so saving does not silently clear them.
+  // Pre-fill every field from the working document; saving must not clear data.
   try {
+    const bytes = await getWorkingBytes();
+    const setText = (id, value) => {
+      const node = document.getElementById(id);
+      if (node) node.textContent = value || "";
+    };
+    const setValue = (id, value) => {
+      const input = document.getElementById(id);
+      if (input) input.value = value || "";
+    };
+    setText("prop-file", state.docName || state.fileName || "");
+    setText("adv-location", (state.currentFilePath || "").replace(/[^\\/]+$/, ""));
+    setText("adv-size", formatFileSize(bytes ? bytes.byteLength : 0));
     if (window.puthibookApi && window.puthibookApi.getMetadata) {
-      const bytes = await getWorkingBytes();
       const meta = await window.puthibookApi.getMetadata(bytes);
-      const fill = (id, value) => {
-        const input = document.getElementById(id);
-        if (input && !input.value) input.value = value || "";
-      };
-      fill("metadata-title", meta && meta.title);
-      fill("metadata-author", meta && meta.author);
-      fill("metadata-subject", meta && meta.subject);
+      if (meta) {
+        setValue("metadata-title", meta.title);
+        setValue("metadata-author", meta.author);
+        setValue("metadata-subject", meta.subject);
+        setValue("metadata-keywords", meta.keywords);
+        setText("prop-created", formatDocDate(meta.creationDate));
+        setText("prop-modified", formatDocDate(meta.modificationDate));
+        setText("prop-application", meta.creator);
+        setText("sec-method", meta.encrypted ? "Password-protected (encrypted)" : "No Security");
+        setText("adv-producer", meta.producer);
+        setText("adv-version", meta.version ? `${meta.version} (Acrobat ${meta.version.startsWith("1.") && Number(meta.version.slice(2)) <= 4 ? "5.x" : "newer"})` : "");
+        setText("adv-pages", meta.pageCount ? String(meta.pageCount) : "");
+        setText("adv-pagesize", meta.pageSize
+          ? `${(meta.pageSize.width / 72).toFixed(2)} x ${(meta.pageSize.height / 72).toFixed(2)} in`
+          : "");
+        setText("adv-tagged", meta.tagged ? "Yes" : "No");
+        setText("adv-fastweb", meta.linearized ? "Yes" : "No");
+        const fontsEl = document.getElementById("prop-fonts");
+        if (fontsEl) {
+          fontsEl.textContent = "";
+          (meta.fonts || []).forEach((f) => {
+            const row = document.createElement("div");
+            row.textContent = f;
+            fontsEl.appendChild(row);
+          });
+          if (!(meta.fonts || []).length) fontsEl.textContent = "No font information.";
+        }
+        const customEl = document.getElementById("prop-custom");
+        if (customEl) {
+          customEl.textContent = "";
+          const entries = Object.entries(meta.custom || {});
+          entries.forEach(([k, v]) => {
+            const row = document.createElement("div");
+            row.textContent = `${k}: ${v}`;
+            customEl.appendChild(row);
+          });
+          if (!entries.length) customEl.textContent = "No custom properties.";
+        }
+      }
     }
   } catch (_) {
     /* document properties are optional */
@@ -471,10 +582,14 @@ function saveMetadata() {
   const title = document.getElementById("metadata-title")?.value || "";
   const author = document.getElementById("metadata-author")?.value || "";
   const subject = document.getElementById("metadata-subject")?.value || "";
+  const keywords = (document.getElementById("metadata-keywords")?.value || "")
+    .split(/[\n,]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
   closeMetadataEditor();
   void applyStructuralOp(
     "Saving document properties…",
-    (base) => setMetadata(base, { title, author, subject }),
+    (base) => setMetadata(base, { title, author, subject, keywords }),
     { doneMessage: "Document properties saved" }
   );
 }
