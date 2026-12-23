@@ -1,5 +1,14 @@
 # In-app updates through a Cloudflare Tunnel
 
+> **Current setup (implemented):** the feed is served by a Cloudflare
+> **Worker** at `https://puthibook-updates.hrhabib.workers.dev/` (source:
+> `cloudflare/puthibook-updates/worker.js`). It proxies `latest.yml` and
+> the installer from the latest GitHub release, so users only ever see
+> the workers.dev hostname and no machine has to stay online. Pages
+> cannot host the installer (115 MB > 25 MiB/file) and R2 is not enabled
+> on the account. `src/update-feed.json` already points at the Worker.
+> The named-tunnel setup below remains documented as an alternative.
+
 By default the packaged app checks GitHub releases for updates
 (electron-builder `publish: github`), so the download URL shown during
 an update points at github.com. To serve updates from your own domain
