@@ -97,6 +97,7 @@ const state = {
   workspaceMode: "view",
   dirty: false,
   shellEnabled: false,
+  directPlacement: false,
 };
 
 /**
@@ -277,6 +278,8 @@ function setWorkspaceMode(mode) {
         /* ignore */
       }
     }
+    // When leaving editor mode, reset direct placement.
+    state.directPlacement = false;
   }
 
   // Toggle editor-only groups / right sidebar.
@@ -291,6 +294,17 @@ function setWorkspaceMode(mode) {
     el.btnModeToggle.setAttribute(
       "aria-label",
       editing ? "View PDF (switch to View mode)" : "Edit PDF (switch to Editor mode)"
+    );
+  }
+  // Sync the direct placement toggle button state.
+  if (el.toolImageDirect) {
+    el.toolImageDirect.classList.toggle("active", editing && state.directPlacement);
+    el.toolImageDirect.setAttribute("aria-pressed", String(editing && state.directPlacement));
+    el.toolImageDirect.setAttribute(
+      "aria-label",
+      editing && state.directPlacement
+        ? "Cancel direct placement (click to use stamp editor)"
+        : "Place image directly (skip stamp editor)"
     );
   }
   if (el.btnModeToggleLabel) {
@@ -1280,63 +1294,56 @@ const PRINT_RENDER_SCALE = 1.5;
 let printInProgress = false;
 
 /**
- * Prints the document by rasterising every page into a dedicated print root
- * first. pdf.js only keeps pages near the viewport rendered, so calling
- * window.print() against the live viewer would print blank pages elsewhere.
+ * Shows the PuthiBook print dialog and then prints the current document.
+ * The rasterised print root is prepared for the dialog's preview, but the
+ * actual print job is handled by the main process after the user confirms
+ * their options in the dialog.
  */
 async function doPrint() {
   if (!state.pdfDoc || printInProgress) return;
   printInProgress = true;
+
+  // Prepare the rasterised print root (shared with the dialog preview)
   const doc = state.pdfDoc;
   const token = state.loadToken;
   const stale = document.getElementById("print-root");
   if (stale) stale.remove();
-  showBusy("Preparing pages for print…");
-  try {
-    const printRoot = document.createElement("div");
-    printRoot.id = "print-root";
-    printRoot.setAttribute("aria-hidden", "true");
-    for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
-      if (token !== state.loadToken) return;
-      setBusyText(`Preparing page ${pageNumber} of ${doc.numPages} for print…`);
-      const page = await doc.getPage(pageNumber);
-      const viewport = page.getViewport({ scale: PRINT_RENDER_SCALE });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.ceil(viewport.width));
-      canvas.height = Math.max(1, Math.ceil(viewport.height));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("This page could not be rasterised.");
-      context.fillStyle = "#ffffff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: context, viewport }).promise;
-      const sheet = document.createElement("div");
-      sheet.className = "print-page";
-      sheet.appendChild(canvas);
-      printRoot.appendChild(sheet);
-      page.cleanup();
-    }
-    document.body.appendChild(printRoot);
-    const cleanup = () => {
-      window.removeEventListener("afterprint", cleanup);
-      const node = document.getElementById("print-root");
-      if (node) node.remove();
-    };
-    window.addEventListener("afterprint", cleanup);
-    try {
-      window.print();
-    } catch (err) {
-      cleanup();
-      throw err;
-    }
-  } catch (err) {
-    const message = err && err.message ? err.message : String(err);
-    setStatus(`Print failed: ${message}`);
-    toast(`Print failed: ${message}`);
+  const printRoot = document.createElement("div");
+  printRoot.id = "print-root";
+  printRoot.setAttribute("aria-hidden", "true");
+  document.body.appendChild(printRoot);
+
+  // Initialise the print dialog with doc/page info
+  window.printDialog.show(doc, doc.numPages);
+
+  // When the dialog finishes (print or cancel), clean up the print root
+  const cleanup = () => {
     const node = document.getElementById("print-root");
     if (node) node.remove();
-  } finally {
-    hideBusy();
+    window.printDialog.hide();
     printInProgress = false;
+    hideBusy();
+  };
+
+  // Listen for the dialog's completion signal
+  window.addEventListener("dialog-hide", (e) => {
+    // Re-hide busy if still showing; the dialog may have called hideBusy itself
+    if (!document.body.contains(document.getElementById("print-root"))) {
+      // Already removed; just reset state
+    }
+    cleanup();
+  });
+
+  // Handle the dialog's own cancel / close clicks so cleanup also runs
+  const dialog = document.getElementById("print-dialog");
+  if (dialog) {
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog || e.target.classList.contains("print-dialog-cancel")) {
+        // User canceled – close dialog then cleanup
+        window.printDialog.hide();
+        cleanup();
+      }
+    });
   }
 }
 
@@ -2656,7 +2663,7 @@ function pickImageFiles() {
  * Asks for one or more stamp images. Any supported image format works:
  * PNG/JPEG embed directly, WebP/GIF/BMP/AVIF are converted to PNG first.
  */
-async function startImageStamp() {
+async function startImageStamp(directPlacement = false) {
   if (!state.pdfDoc) return;
   if (!isEditorMode()) {
     if (modeController) modeController.enterEditorMode();
@@ -2714,6 +2721,19 @@ async function startImageStamp() {
     return;
   }
 
+  // Direct placement: add image(s) immediately without stamp editor overlay.
+  if (directPlacement) {
+    if (entries.length === 1) {
+      await placeImageDirectly(entries[0].bytes, entries[0].mimeType, "image");
+    } else {
+      // Multiple images: place each one at a default position sequentially.
+      state.pendingStampQueue = entries;
+      state.pendingStampQueueIndex = 0;
+      placeNextQueuedImageDirect();
+    }
+    return;
+  }
+
   if (entries.length === 1) {
     beginImagePlacement(entries[0].bytes, entries[0].mimeType, "image");
   } else {
@@ -2722,6 +2742,26 @@ async function startImageStamp() {
     state.pendingStampQueueIndex = 0;
     placeNextQueuedImage();
   }
+}
+
+/** Place a single image directly onto the current page at a default center position. */
+async function placeImageDirectly(bytes, mimeType, kind) {
+  if (!state.pdfDoc) return;
+  // Use addImageStamp with default center positioning (0.5, 0.5) and 30% width ratio.
+  const newBytes = await addImageStamp({
+    baseBytes: state.pdfDoc,
+    pageIndex: state.currentPageIndex,
+    imageBytes: bytes,
+    mimeType,
+    xRatio: 0.5,
+    yRatio: 0.5,
+    widthRatio: 0.3,
+  });
+  markDirty(true);
+  setStatus("Image placed");
+  toast("Image placed into PDF");
+  // Reload the PDF so the new stamp appears.
+  await loadPdfFromArrayBuffer(newBytes, state.docName, null);
 }
 
 function cancelImageStamp() {
@@ -2749,6 +2789,23 @@ function placeNextQueuedImage() {
     `Image ${index + 1} of ${queue.length}: click on the page to place it (Esc to cancel).`
   );
   toast(`Click a page to place image ${index + 1} of ${queue.length}.`);
+}
+
+/** Place the next queued image directly onto the current page without stamp editor. */
+function placeNextQueuedImageDirect() {
+  const queue = state.pendingStampQueue;
+  const index = state.pendingStampQueueIndex;
+  if (!queue || index >= queue.length) {
+    clearPendingStampPlacement();
+    setStatus("All images placed");
+    toast("All images placed");
+    return;
+  }
+  const entry = queue[index];
+  placeImageDirectly(entry.bytes, entry.mimeType, "image").then(() => {
+    state.pendingStampQueueIndex = index + 1;
+    placeNextQueuedImageDirect();
+  });
 }
 
 /** Starts the on-page stamp editor at the click position. */
@@ -4860,6 +4917,7 @@ function bindUi() {
   el.toolRedact = $("tool-redact");
   el.toolFreetext = $("tool-freetext");
   el.toolImage = $("tool-image");
+  el.toolImageDirect = $("tool-image-direct");
   el.toolSign = $("tool-sign");
   el.toolBookmark = $("tool-bookmark");
   el.toolAttach = $("tool-attach");
@@ -5021,7 +5079,8 @@ function bindUi() {
   on("tool-redact", "click", () => applyEditorMode("redact", { remember: true }));
   on("tool-sign", "click", () => applyEditorMode("signature"));
   on("tool-freetext", "click", () => applyEditorMode("freetext", { remember: true }));
-  on("tool-image", "click", () => startImageStamp());
+  on("tool-image", "click", () => startImageStamp(false));
+  on("tool-image-direct", "click", () => startImageStamp(true));
   on("tool-bookmark", "click", () => applyEditorMode("bookmark"));
   on("tool-attach", "click", () => applyEditorMode("attach"));
   on("tool-export", "click", () => runMenuAction(() => savePdf(), { requiresEditor: false }));

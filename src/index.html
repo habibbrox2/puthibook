@@ -2769,6 +2769,9 @@
               <button class="tool-btn" id="tool-image" type="button" disabled title="Add images to page (choose one or more)">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-image"></use></svg><span class="label">Add image</span>
               </button>
+              <button class="tool-btn" id="tool-image-direct" type="button" title="Place image directly (skip stamp editor)">
+                <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-image"></use></svg><span class="label">Place direct</span>
+              </button>
               <button class="tool-btn" id="tool-link" type="button" disabled title="Add or edit link">
                 <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-link"></use></svg><span class="label">Add / edit link</span>
               </button>
@@ -3034,6 +3037,96 @@
 
     <input type="file" id="file-picker" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" />
     <input type="file" id="image-picker" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" multiple />
+    <div id="print-dialog" class="print-dialog-modal" role="dialog" aria-modal="true" aria-labelledby="print-dialog-title" hidden>
+      <div class="print-dialog-content">
+        <div class="print-dialog-header">
+          <h2 id="print-dialog-title">Print Document</h2>
+          <button class="print-dialog-close" aria-label="Close print dialog" hidden>&times;</button>
+        </div>
+        <div class="print-dialog-section">
+          <label class="print-dialog-label">Printer</label>
+          <select id="print-printer" class="print-dialog-select">
+            <option value="">Default printer</option>
+          </select>
+        </div>
+        <div class="print-dialog-section">
+          <label class="print-dialog-label">Pages</label>
+          <div class="print-dialog-pages">
+            <label>
+              <input type="radio" name="print-pages" id="print-pages-all" checked>
+              All pages
+            </label>
+            <label>
+              <input type="radio" name="print-pages" id="print-pages-current">
+              Current page
+            </label>
+            <label>
+              <input type="radio" name="print-pages" id="print-pages-range">
+              Page range
+            </label>
+          </div>
+          <div id="print-dialog-page-range" style="margin-top: 6px; display: none;">
+            <input type="number" id="print-from-page" min="1" style="margin-right: 6px;"> to
+            <input type="number" id="print-to-page" min="1">
+          </div>
+        </div>
+        <div class="print-dialog-section">
+          <label class="print-dialog-label">Orientation</label>
+          <div class="print-dialog-orientation">
+            <label>
+              <input type="radio" name="print-orientation" id="print-orient-auto" checked>
+              Auto
+            </label>
+            <label>
+              <input type="radio" name="print-orientation" id="print-orient-portrait">
+              Portrait
+            </label>
+            <label>
+              <input type="radio" name="print-orientation" id="print-orient-landscape">
+              Landscape
+            </label>
+          </div>
+        </div>
+        <div class="print-dialog-section">
+          <label class="print-dialog-label">Scale</label>
+          <div class="print-dialog-scale">
+            <label>
+              <input type="radio" name="print-scale" id="print-scale-actual" actual>
+              Actual size
+            </label>
+            <label>
+              <input type="radio" name="print-scale" id="print-scale-fit">
+              Fit
+            </label>
+            <label>
+              <input type="radio" name="print-scale" id="print-scale-shrink">
+              Shrink oversized pages
+            </label>
+            <label>
+              <input type="radio" name="print-scale" id="print-scale-custom">
+              Custom <span id="print-scale-value">100</span>%
+            </label>
+          </div>
+        </div>
+        <div class="print-dialog-section">
+          <label class="print-dialog-label">Copies</label>
+          <input type="number" id="print-copies" min="1" value="1" class="print-dialog-input">
+        </div>
+        <div class="print-dialog-section">
+          <label class="print-dialog-label">Grayscale</label>
+          <label>
+            <input type="checkbox" id="print-grayscale" checked>
+            Yes
+          </label>
+        </div>
+        <div class="print-dialog-actions">
+          <button class="print-dialog-cancel" id="print-cancel">Cancel</button>
+          <button class="print-dialog-print" id="print-print">Print</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="./renderer.js"></script>
+    <script type="module" src="./ui/print-dialog/print-dialog.js"></script>
   </body>
 </html>
