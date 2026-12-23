@@ -814,6 +814,21 @@ handleIpc("puthibook:add-ocr-text-layer", async (event, payload) => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Installed system fonts (Windows Fonts folders)                      */
+/* ------------------------------------------------------------------ */
+// The renderer only receives family names + classification flags, never
+// file paths or font bytes, so enumeration cannot be abused to read
+// arbitrary files outside the Fonts folders.
+handleIpc("puthibook:list-system-fonts", async () => {
+  try {
+    const { getSystemFontsCached } = require("./system-fonts");
+    return { fonts: getSystemFontsCached(), supported: process.platform === "win32" };
+  } catch (err) {
+    return { fonts: [], supported: false, error: err && err.message ? err.message : String(err) };
+  }
+});
+
+/* ------------------------------------------------------------------ */
 /* Document properties                                                 */
 /* ------------------------------------------------------------------ */
 // pdf-lib lives in this process (renderer stays on the vendored bundle), so

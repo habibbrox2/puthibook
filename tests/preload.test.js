@@ -49,6 +49,7 @@ describe("exposed API surface", () => {
       "getShellIntegration",
       "getUpdateStatus",
       "installUpdate",
+      "listSystemFonts",
       "onOpenFiles",
       "onRequestSave",
       "onUpdateEvent",

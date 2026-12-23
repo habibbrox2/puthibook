@@ -320,6 +320,14 @@ beforeAll(async () => {
     reportDirtyState: jest.fn(),
     onRequestSave: jest.fn(() => () => {}),
     reportSaveFinished: jest.fn(),
+    listSystemFonts: jest.fn(async () => ({
+      supported: true,
+      fonts: [
+        { family: "Arial", styles: ["Regular"], bijoy: false, bengali: false },
+        { family: "Nirmala UI", styles: ["Regular"], bijoy: false, bengali: true },
+        { family: "SutonnyMJ", styles: ["Regular"], bijoy: true, bengali: false },
+      ],
+    })),
     getShellIntegration: jest.fn(async () => ({ supported: true, enabled: false })),
     setShellIntegration: jest.fn(async (enabled) => ({ supported: true, enabled })),
     onUpdateEvent: jest.fn((cb) => {
@@ -879,6 +887,30 @@ describe("page operations", () => {
     press("u");
     expect(document.activeElement).not.toBe($("text-color"));
     click("fmt-clear-format");
+  });
+
+  test("font select is populated from installed system fonts with Bijoy group", async () => {
+    await flush(4);
+    const groups = [...$("font-select").querySelectorAll("optgroup")].map((g) => g.label);
+    expect(groups).toContain("Bangla Bijoy (Legacy)");
+    expect(groups).toContain("Bangla Unicode");
+    const bijoyGroup = [...$("font-select").querySelectorAll("optgroup")].find(
+      (g) => g.label === "Bangla Bijoy (Legacy)"
+    );
+    expect([...bijoyGroup.querySelectorAll("option")].map((o) => o.value)).toContain("SutonnyMJ");
+  });
+
+  test("Settings modal opens and saves the default font", async () => {
+    click("btn-settings");
+    await flush(4);
+    const modal = document.getElementById("settings-modal");
+    expect(modal.hidden).toBe(false);
+    expect(document.getElementById("settings-font")).toBeTruthy();
+    document.getElementById("settings-font").value = "SutonnyMJ";
+    click("settings-save");
+    await flush(4);
+    expect($("font-select").value).toBe("SutonnyMJ");
+    expect(JSON.parse(localStorage.getItem("puthibook.settings.v1")).font).toBe("SutonnyMJ");
   });
 
   test("Document properties is reachable from the Pages menu", async () => {

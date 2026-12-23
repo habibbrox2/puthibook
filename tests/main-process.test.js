@@ -202,6 +202,7 @@ describe("IPC registration", () => {
       "puthibook:get-metadata",
       "puthibook:get-pending-file",
       "puthibook:get-sample-pdf",
+      "puthibook:list-system-fonts",
       "puthibook:open-file-dialog",
       "puthibook:read-file-buffer",
       "puthibook:read-image-buffer",

@@ -2100,12 +2100,32 @@ async function insertSignature() {
 /* Fonts (Unicode + Bijoy)                                            */
 /* ------------------------------------------------------------------ */
 
+const BIJOY_FONT_RE = /(^|\s)(.*?(MJ|OMJ))$|Sutonny|TonnyBangla|Bijoy/i;
+const UNICODE_BENGALI_STACK =
+  "\"Nirmala UI\",\"Vrinda\",\"Noto Sans Bengali\",\"Kalpurush\",\"SolaimanLipi\",\"Siyam Rupali\",\"Hind Siliguri\"";
+const BIJOY_STACK =
+  "\"SutonnyMJ\",\"SutonnyOMJ\",\"SutonnySushreeMJ\",\"TonnyBanglaMJ\"";
+
+/** CSS-quotes a font family name, escaping embedded quotes/backslashes. */
+function quoteFontName(name) {
+  return `"${String(name || "").replace(/["\\]/g, "\\$&")}"`;
+}
+
+/**
+ * Builds the CSS font stack for freetext/annotation text.
+ *
+ * Bug fix: the previous stack ALWAYS appended Unicode Bangla fonts and
+ * then Bijoy fonts after the chosen font. For Bijoy (legacy, non-Unicode
+ * encoded) text that made the browser substitute Unicode glyphs for
+ * missing Bijoy glyphs, corrupting the rendering; and a family name
+ * containing a quote broke the whole declaration. Now Bijoy fonts only
+ * fall back to other Bijoy fonts, and Unicode fonts only to Unicode ones.
+ */
 function fontFamilyFor(font) {
-  const bijoy =
-    "\"SutonnyMJ\",\"SutonnyOMJ\",\"SutonnySushreeMJ\",\"TonnyBanglaMJ\"";
-  const unicode =
-    "\"Nirmala UI\",\"Vrinda\",\"Noto Sans Bengali\",\"Kalpurush\",\"SolaimanLipi\",\"Siyam Rupali\"";
-  return `"${font}",${unicode},${bijoy},"Segoe UI","Arial",sans-serif`;
+  const name = String(font || "").trim() || "Nirmala UI";
+  const isBijoy = BIJOY_FONT_RE.test(name);
+  const fallback = isBijoy ? BIJOY_STACK : UNICODE_BENGALI_STACK;
+  return `${quoteFontName(name)},${fallback},"Segoe UI","Arial",sans-serif`;
 }
 
 function applySelectedFont(quiet) {
@@ -2113,6 +2133,148 @@ function applySelectedFont(quiet) {
   freetextFormatState.font = font;
   applyTextFormatCss();
   if (!quiet) setStatus(`Font: ${font} (Unicode + Bijoy supported)`);
+}
+
+/**
+ * Rebuilds the font selects from the fonts actually installed on this
+ * Windows machine (fetched from the main process). Keeps the static
+ * fallback options when the IPC list is unavailable (tests/dev).
+ */
+async function populateSystemFonts() {
+  const api = window.puthibookApi;
+  if (!el.fontSelect || !api || typeof api.listSystemFonts !== "function") return;
+  let result;
+  try {
+    result = await api.listSystemFonts();
+  } catch (_) {
+    return;
+  }
+  const fonts = result && Array.isArray(result.fonts) ? result.fonts : [];
+  if (!fonts.length) return;
+  const settingsFont = document.getElementById("settings-font");
+  const current = el.fontSelect.value || freetextFormatState.font;
+  const build = (select) => {
+    if (!select) return;
+    select.textContent = "";
+    const groups = [
+      ["Bangla Unicode", fonts.filter((f) => f.bengali && !f.bijoy)],
+      ["Bangla Bijoy (Legacy)", fonts.filter((f) => f.bijoy)],
+      ["All installed fonts", fonts],
+    ];
+    for (const [label, entries] of groups) {
+      if (!entries.length) continue;
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const entry of entries) {
+        const option = document.createElement("option");
+        option.value = entry.family;
+        option.textContent = entry.family;
+        group.appendChild(option);
+      }
+      select.appendChild(group);
+    }
+  };
+  build(el.fontSelect);
+  if (settingsFont) build(settingsFont);
+  // Restore the previous choice when it exists in the installed list.
+  if ([...el.fontSelect.options].some((o) => o.value === current)) {
+    el.fontSelect.value = current;
+  }
+  applySelectedFont(true);
+}
+
+/* ------------------------------------------------------------------ */
+/* In-app Settings (persisted in localStorage)                         */
+/* ------------------------------------------------------------------ */
+
+const SETTINGS_KEY = "puthibook.settings.v1";
+
+function loadSettings() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {};
+  } catch (_) {
+    saved = {};
+  }
+  const settings = {
+    font: saved.font || "Nirmala UI",
+    fontSize: Number(saved.fontSize) > 0 ? Number(saved.fontSize) : 14,
+    directImage: saved.directImage !== false,
+    ...saved,
+  };
+  state.directPlacement = Boolean(settings.directImage);
+  return settings;
+}
+
+function persistSettings(settings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (_) {
+    /* storage unavailable (tests): settings still apply for the session */
+  }
+}
+
+function applySettings(settings) {
+  if (el.fontSelect) {
+    if ([...el.fontSelect.options].some((o) => o.value === settings.font)) {
+      el.fontSelect.value = settings.font;
+    }
+    applySelectedFont(true);
+  }
+  freetextFormatState.fontSize = settings.fontSize;
+  if (el.textSize) el.textSize.value = String(settings.fontSize);
+  state.directPlacement = Boolean(settings.directImage);
+}
+
+function openSettings() {
+  const modal = document.getElementById("settings-modal");
+  if (!modal) return;
+  const settings = loadSettings();
+  const fontSel = document.getElementById("settings-font");
+  const sizeSel = document.getElementById("settings-fontsize");
+  const themeSel = document.getElementById("settings-theme");
+  const directBox = document.getElementById("settings-direct-image");
+  const preview = document.getElementById("settings-preview");
+  if (fontSel) {
+    if (![...fontSel.options].length && el.fontSelect) {
+      fontSel.innerHTML = el.fontSelect.innerHTML;
+    }
+    fontSel.value = settings.font;
+    if (preview && fontSel.value) preview.style.fontFamily = fontFamilyFor(fontSel.value);
+  }
+  if (sizeSel) sizeSel.value = String(settings.fontSize);
+  if (themeSel) themeSel.value = document.documentElement.dataset.theme || "light";
+  if (directBox) directBox.checked = Boolean(settings.directImage);
+  modal.hidden = false;
+  modal.classList.add("open");
+  const btn = document.getElementById("btn-settings");
+  if (btn) btn.setAttribute("aria-expanded", "true");
+}
+
+function closeSettings() {
+  const modal = document.getElementById("settings-modal");
+  if (modal) {
+    modal.hidden = true;
+    modal.classList.remove("open");
+  }
+  const btn = document.getElementById("btn-settings");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function saveSettings() {
+  const font = document.getElementById("settings-font")?.value || "Nirmala UI";
+  const fontSize = Number(document.getElementById("settings-fontsize")?.value) || 14;
+  const directImage = Boolean(document.getElementById("settings-direct-image")?.checked);
+  const theme = document.getElementById("settings-theme")?.value;
+  const settings = { ...loadSettings(), font, fontSize, directImage };
+  persistSettings(settings);
+  applySettings(settings);
+  if ((theme === "light" || theme === "dark") && document.documentElement.dataset.theme !== theme) {
+    toggleTheme(document);
+  }
+  closeSettings();
+  setStatus("Settings saved");
+  toast("Settings saved");
 }
 
 /* ------------------------------------------------------------------ */
@@ -5118,6 +5280,15 @@ function bindUi() {
   el.choiceCancel = $("choice-cancel");
   el.choiceClose = $("choice-close");
 
+  on("btn-settings", "click", () => openSettings());
+  on("settings-close", "click", () => closeSettings());
+  on("settings-cancel", "click", () => closeSettings());
+  on("settings-save", "click", () => saveSettings());
+  on("settings-font", "change", () => {
+    const preview = document.getElementById("settings-preview");
+    const font = document.getElementById("settings-font")?.value;
+    if (preview && font) preview.style.fontFamily = fontFamilyFor(font);
+  });
   on("btn-open", "click", openFromFilePicker);
   on("btn-open-empty", "click", openFromFilePicker);
   on("btn-sample-empty", "click", openSample);
@@ -5653,6 +5824,10 @@ async function init() {
     el.fontSelect.value = "Nirmala UI";
     applySelectedFont(true);
   }
+  // Saved settings (default font/size, direct image mode) + the real
+  // list of fonts installed on this Windows machine.
+  applySettings(loadSettings());
+  void populateSystemFonts();
 
   // Register the OS hand-off listener first, then pull anything Windows passed
   // on launch — this closes the ready-to-show race that used to drop the file.

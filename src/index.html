@@ -2537,6 +2537,18 @@
             <span id="update-version">Updates</span>
             <span class="update-dot" id="update-dot" hidden aria-hidden="true"></span>
           </button>
+          <button
+            class="btn-ghost"
+            id="btn-settings"
+            type="button"
+            title="Settings (default font, theme, image placement)"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="settings-modal"
+          >
+            <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-file"></use></svg>
+            <span class="label">Settings</span>
+          </button>
           <div class="menu-anchor">
             <button class="btn-ghost" id="btn-pages" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="pages-menu">
               <svg class="ico" aria-hidden="true" focusable="false"><use href="#pf-file"></use></svg>
@@ -3061,6 +3073,45 @@
         <button class="btn-primary" id="update-action" type="button">Check now</button>
       </div>
     </aside>
+
+    <div id="settings-modal" class="modal-backdrop" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-heading" style="width:min(560px,94vw)">
+        <div class="modal-header"><span id="settings-heading">Settings</span>
+          <button class="btn-secondary" id="settings-close" type="button">Close</button></div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label for="settings-font">Default text font (from installed Windows fonts)</label>
+            <select class="font-select" id="settings-font"></select>
+          </div>
+          <div class="modal-field">
+            <label>Preview — বাংলা লেখা English 123</label>
+            <div id="settings-preview" style="font-size:18px;border:1px solid var(--pf-line);border-radius:8px;padding:10px">বাংলা লেখা English 123</div>
+          </div>
+          <p class="editor-sidebar-note">Bijoy (legacy) fonts are grouped separately and use their own fallback stack, so Bijoy text is not substituted with Unicode glyphs. Install fonts in Windows Fonts to make them appear here.</p>
+          <div class="modal-field">
+            <label for="settings-fontsize">Default font size</label>
+            <select class="font-select" id="settings-fontsize">
+              <option value="11">11</option><option value="12">12</option><option value="14" selected>14</option>
+              <option value="16">16</option><option value="18">18</option><option value="24">24</option>
+            </select>
+          </div>
+          <div class="modal-field">
+            <label for="settings-theme">Theme</label>
+            <select class="font-select" id="settings-theme">
+              <option value="light">Light</option><option value="dark">Dark</option>
+            </select>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px">
+            <input type="checkbox" id="settings-direct-image" checked />
+            Add images directly (skip the Place-image stamp editor)
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="settings-cancel" type="button">Cancel</button>
+          <button class="btn-primary" id="settings-save" type="button">Save settings</button>
+        </div>
+      </div>
+    </div>
 
     <div id="toast" role="status" aria-live="polite"></div>
 

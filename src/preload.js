@@ -176,6 +176,10 @@ const api = {
     return ipcRenderer.invoke("puthibook:shell-status");
   },
 
+  listSystemFonts: async () => {
+    return ipcRenderer.invoke("puthibook:list-system-fonts");
+  },
+
   setShellIntegration: async (enabled) => {
     if (typeof enabled !== "boolean") {
       throw new Error("Invalid shell integration request.");

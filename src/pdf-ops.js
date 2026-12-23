@@ -78,9 +78,38 @@ const STANDARD_FONT_NAMES = {
   Courier: StandardFonts.Courier,
 };
 
+// Common Windows/system names mapped onto the built-in 14 fonts. The
+// editor's font picker offers system fonts (Arial, Times New Roman, ...)
+// whose names pdf-lib does not embed directly; without this mapping every
+// such choice silently became Helvetica (font bug).
+const STANDARD_FONT_ALIASES = {
+  arial: "Helvetica",
+  arialbold: "HelveticaBold",
+  arialoblique: "HelveticaOblique",
+  timesnewroman: "TimesRoman",
+  timesnewromanbold: "TimesRomanBold",
+  times: "TimesRoman",
+  couriernew: "Courier",
+  helvetica: "Helvetica",
+  helveticabold: "HelveticaBold",
+  helveticaoblique: "HelveticaOblique",
+  timesroman: "TimesRoman",
+  timesromanbold: "TimesRomanBold",
+  courier: "Courier",
+};
+
+function normalizeStandardFontName(name) {
+  const squashed = String(name || "").replace(/[\s_-]+/g, "").toLowerCase();
+  return STANDARD_FONT_ALIASES[squashed] || "Helvetica";
+}
+
 /** Embeds one of pdf-lib's built-in fonts, falling back to Helvetica. */
 async function embedStandardFont(doc, name) {
-  const key = STANDARD_FONT_NAMES[name] ? name : "Helvetica";
+  const key = STANDARD_FONT_NAMES[name]
+    ? name
+    : STANDARD_FONT_NAMES[normalizeStandardFontName(name)]
+      ? normalizeStandardFontName(name)
+      : "Helvetica";
   return doc.embedFont(STANDARD_FONT_NAMES[key]);
 }
 
