@@ -1,6 +1,7 @@
 # In-app updates through a Cloudflare Tunnel
 
-> **Current setup (implemented):** the feed is served by a Cloudflare
+> **Current setup (implemented):** see `docs/update-feed-cloudflare.md`
+> for the full record of the deployed Worker feed. Summary: the feed is served by a Cloudflare
 > **Worker** at `https://puthibook-updates.hrhabib.workers.dev/` (source:
 > `cloudflare/puthibook-updates/worker.js`). It proxies `latest.yml` and
 > the installer from the latest GitHub release, so users only ever see
