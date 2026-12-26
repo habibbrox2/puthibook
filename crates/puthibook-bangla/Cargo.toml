@@ -1,0 +1,20 @@
+[package]
+name = "puthibook-bangla"
+description = "PuthiBook Bengali OCR language packs and Bangla/Bijoy font compatibility helpers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flate2 = { workspace = true }
+pdfcraft-ocr = { workspace = true }
+sha2 = "0.11"
+tempfile = "3.27"
+
+[dev-dependencies]
+craft-image-codecs = { workspace = true }

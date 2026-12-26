@@ -157,6 +157,48 @@ jobs:
             grep -qx "pdfcraft.versionCode=$code" "$file"
           }
 
+          # Align the native Rust workspace version with the release version so the
+          # PuthiBook executable's PE ProductVersion and the craft-update feed asset
+          # name agree with the release tag.
+          write_cargo_version() {
+            local version="$1"
+            python3 - "$version" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          cargo_path = Path("Cargo.toml")
+          text = cargo_path.read_text(encoding="utf-8")
+          match = re.search(r"(?ms)^\[workspace\.package\]\s*$(.*?)(?=^\[)", text)
+          if not match:
+              raise SystemExit("::error::Cargo.toml has no [workspace.package] section")
+          block = match.group(1)
+          version_match = re.search(r'(?m)^version\s*=\s*"([^"]+)"\s*$', block)
+          if not version_match:
+              raise SystemExit("::error::Cargo.toml [workspace.package] has no version")
+          old = version_match.group(1)
+          updated_block = block[:version_match.start()] + f'version = "{version}"' + block[version_match.end():]
+          cargo_path.write_text(text[:match.start(1)] + updated_block + text[match.end(1):], encoding="utf-8")
+
+          lock_path = Path("Cargo.lock")
+          lock = lock_path.read_text(encoding="utf-8")
+          parts = re.split(r"(?=\n\[\[package\]\]\n)", lock)
+          updated = 0
+          out = []
+          for part in parts:
+              if part.startswith("\n[[package]]\n") and 'source = "' not in part:
+                  part, count = re.subn(r'(?m)^version = "' + re.escape(old) + r'"$', f'version = "{version}"', part, count=1)
+                  updated += count
+              out.append(part)
+          lock_path.write_text("".join(out), encoding="utf-8")
+          if updated == 0:
+              raise SystemExit("::error::Cargo.lock has no workspace packages at the old version " + old)
+          print(f"Cargo workspace version {old} -> {version} ({updated} lockfile entries)")
+          PY
+            grep -A5 '^\[workspace\.package\]$' Cargo.toml | grep -qx "version = \"$version\""
+          }
+
           mapfile -t EXISTING_RELEASE_BRANCHES < <(
             git ls-remote --heads origin 'refs/heads/release/v*' |
               awk '{ sub("refs/heads/", "", $2); print $2 }'
@@ -196,6 +238,12 @@ jobs:
               exit 1
             fi
 
+            EXISTING_CARGO_VERSION="$(git show "$RELEASE_SHA:Cargo.toml" | sed -n '/^\[workspace\.package\]$/,/^\[/s/^version = "\(.*\)"$/\1/p' | head -n 1)"
+            if [[ "$EXISTING_CARGO_VERSION" != "$VERSION" ]]; then
+              echo "::error::Existing $RELEASE_BRANCH has mismatched Cargo workspace version ($EXISTING_CARGO_VERSION, expected $VERSION)."
+              exit 1
+            fi
+
             if [[ -n "$LATEST_STABLE_TAG" ]]; then
               HIGHEST_VERSION="$(printf '%s\n' "$VERSION" "$TAG_VERSION" | sort -V | tail -n 1)"
               if [[ "$HIGHEST_VERSION" != "$VERSION" ]]; then
@@ -229,9 +277,10 @@ jobs:
                 npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
                 npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
                 write_android_version "$VERSION"
+                write_cargo_version "$VERSION"
                 git config user.name "github-actions[bot]"
                 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                git add package.json package-lock.json android/android/gradle.properties
+                git add package.json package-lock.json android/android/gradle.properties Cargo.toml Cargo.lock
                 git commit -m "chore(release): $TAG"
                 RELEASE_SHA="$(git rev-parse HEAD)"
                 git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -251,9 +300,10 @@ jobs:
             npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
             npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
             write_android_version "$VERSION"
+            write_cargo_version "$VERSION"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json android/android/gradle.properties
+            git add package.json package-lock.json android/android/gradle.properties Cargo.toml Cargo.lock
             git commit -m "chore(release): $TAG"
             RELEASE_SHA="$(git rev-parse HEAD)"
             git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -519,6 +569,96 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  build-native-windows:
+    name: Build native Rust Windows update asset
+    needs: [prepare-release]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Verify checked-out release source
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Verify native version matches release version
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $text = Get-Content 'Cargo.toml' -Raw
+          if ($text -notmatch '(?ms)^\[workspace\.package\]\s*$.*?^version\s*=\s*"([^"]+)"') {
+            throw 'Cargo.toml [workspace.package] version was not found.'
+          }
+          if ($Matches[1] -ne $env:EXPECTED_VERSION) {
+            throw "Cargo workspace version $($Matches[1]) does not match release version $env:EXPECTED_VERSION."
+          }
+
+      - name: Build native PuthiBook executable
+        shell: pwsh
+        env:
+          PUTHIBOOK_BUILD_CHANNEL: stable
+          PUTHIBOOK_BUILD_SHA: ${{ needs.prepare-release.outputs.release_sha }}
+          PUTHIBOOK_REQUIRE_WINRES: '1'
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PUTHIBOOK_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+          cargo build --release --locked -p puthibook --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE." }
+
+      - name: Verify executable and assemble portable update package
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = 'target/x86_64-pc-windows-msvc/release/puthibook.exe'
+          if (-not (Test-Path $exe)) { throw "puthibook.exe was not produced at $exe." }
+          $info = (Get-Item $exe).VersionInfo
+          $productVersion = ($info.ProductVersion -split '\s+')[0]
+          if ($productVersion -ne $env:EXPECTED_VERSION) {
+            throw "puthibook.exe ProductVersion $productVersion does not match release version $env:EXPECTED_VERSION."
+          }
+          if (-not $info.ProductName -or $info.ProductName -notmatch '^PuthiBook') {
+            throw "puthibook.exe ProductName is '$($info.ProductName)'."
+          }
+          $stage = Join-Path $env:RUNNER_TEMP 'puthibook-native-portable'
+          Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $exe (Join-Path $stage 'puthibook.exe')
+          Copy-Item 'packaging/windows/portable.txt' (Join-Path $stage 'portable.txt')
+          Copy-Item 'NOTICE', 'ATTRIBUTION.md', 'LICENSE-MIT', 'LICENSE-APACHE' $stage
+          $zip = "puthibook-$($env:EXPECTED_VERSION)-windows-x64-portable.zip"
+          if (Test-Path $zip) { Remove-Item -Force $zip }
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+          if (-not (Test-Path $zip) -or (Get-Item $zip).Length -le 0) { throw 'Portable ZIP was not produced.' }
+          Get-FileHash $zip -Algorithm SHA256
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Upload native Windows update asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: puthibook-native-windows
+          path: puthibook-*-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 7
+
   build-android:
     name: Build Android release APKs
     needs: [prepare-release, lint, test, e2e-windows]
@@ -748,7 +888,7 @@ jobs:
 
   publish:
     name: Publish and verify GitHub Release
-    needs: [prepare-release, lint, test, e2e-windows, build-portable, build-installer, installer-smoke, build-android]
+    needs: [prepare-release, lint, test, e2e-windows, build-portable, build-installer, build-native-windows, installer-smoke, build-android]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -764,6 +904,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: puthibook-installer
+          path: release-assets
+
+      - name: Download native Windows update asset
+        uses: actions/download-artifact@v4
+        with:
+          name: puthibook-native-windows
           path: release-assets
 
       - name: Download Android APK artifact
@@ -782,11 +928,14 @@ jobs:
           test -s "PuthiBook-Setup-$EXPECTED_VERSION.exe.blockmap"
           test -s latest.yml
           test -s PuthiBook-Portable-Windows-x64.zip
+          test -s "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip"
+          unzip -Z1 "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" | grep -qx 'puthibook.exe'
+          unzip -Z1 "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" | grep -qx 'portable.txt'
           test -s "puthibook-android-$EXPECTED_VERSION.apk"
           test -s "puthibook-android-$EXPECTED_VERSION-armeabi-v7a.apk"
           grep -Eq "^version: ['\"]?$EXPECTED_VERSION" latest.yml
           grep -Eq "^path: ['\"]?PuthiBook-Setup-$EXPECTED_VERSION\.exe" latest.yml
-          sha256sum PuthiBook-Setup-*.exe PuthiBook-Setup-*.exe.blockmap latest.yml PuthiBook-Portable-Windows-x64.zip puthibook-android-*.apk > SHA256SUMS.txt
+          sha256sum PuthiBook-Setup-*.exe PuthiBook-Setup-*.exe.blockmap latest.yml PuthiBook-Portable-Windows-x64.zip "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" puthibook-android-*.apk > SHA256SUMS.txt
           test -s SHA256SUMS.txt
 
       - name: Publish or update the exact-tag GitHub Release
@@ -852,6 +1001,7 @@ jobs:
               "PuthiBook-Setup-" + process.env.EXPECTED_VERSION + ".exe.blockmap",
               "latest.yml",
               "PuthiBook-Portable-Windows-x64.zip",
+              "puthibook-" + process.env.EXPECTED_VERSION + "-windows-x64-portable.zip",
               "puthibook-android-" + process.env.EXPECTED_VERSION + ".apk",
               "puthibook-android-" + process.env.EXPECTED_VERSION + "-armeabi-v7a.apk",
               "SHA256SUMS.txt"
@@ -862,7 +1012,7 @@ jobs:
                 throw new Error("Missing, empty, or unuploaded release asset: " + name);
               }
             }
-            core.info("Verified release tag, Windows installer/updater assets, Android APKs, and checksums.");
+            core.info("Verified release tag, Windows installer/updater assets, native Windows portable update asset, Android APKs, and checksums.");
 
       # Stable releases move main forward to the release commit so package.json
       # and the Android version never lag behind the latest tag. Prereleases
