@@ -82,7 +82,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use craft_nightly::{ProfileError, nightly_flatpak_id, validate_and_prepare_root};
+    use craft_nightly::{ProfileError, validate_and_prepare_root};
 
     use super::{FORBIDDEN_ENV_VARS, NIGHTLY_FLATPAK_ID, PORTABLE_MARKERS, PROFILE_FOLDERS, STABLE_DIR_NAMES, spec};
 
@@ -115,7 +115,7 @@ mod tests {
         assert_eq!(spec.stable_dir_names, &STABLE_DIR_NAMES);
         assert_eq!(spec.stable_package_id, "com.puthibook.app");
         assert_eq!(spec.nightly_package_id, NIGHTLY_FLATPAK_ID);
-        assert_eq!(nightly_flatpak_id(spec.app_id), NIGHTLY_FLATPAK_ID);
+        assert_eq!(NIGHTLY_FLATPAK_ID, "com.puthibook.app.nightly");
         assert_eq!(spec.profile_root_env, None);
         assert_eq!(spec.forbidden_env_vars, &FORBIDDEN_ENV_VARS);
         assert_eq!(spec.portable_markers, &PORTABLE_MARKERS);

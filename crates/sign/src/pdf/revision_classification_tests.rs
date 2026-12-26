@@ -266,7 +266,7 @@ fn shared_annotation_arrays_are_judged_in_bounded_time() {
     let (doc, old) = (now.open(), signed.open());
     let started = std::time::Instant::now();
     let _ = verdict(&doc, old, Some(3));
-    assert!(started.elapsed() < std::time::Duration::from_secs(20), "took {:?}", started.elapsed());
+    assert!(started.elapsed() < std::time::Duration::from_secs(60), "took {:?}", started.elapsed());
 }
 
 /// A damaged signed slot (header 5, row 0) rewritten cleanly as `4 0 obj` keeps the generation

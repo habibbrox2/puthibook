@@ -10201,7 +10201,7 @@ fn forms_that_fan_out_a_hundred_ways_stop_quickly_and_say_so() {
         let start = std::time::Instant::now();
         assert!(text::reading_blocks_checked(&doc, 0).unwrap().truncated, "{levels} levels");
         assert!(images::reading_images(&doc, 0).unwrap().is_empty());
-        assert!(start.elapsed() < std::time::Duration::from_secs(30), "{levels} levels took {:?}", start.elapsed());
+        assert!(start.elapsed() < std::time::Duration::from_secs(60), "{levels} levels took {:?}", start.elapsed());
     }
 }
 

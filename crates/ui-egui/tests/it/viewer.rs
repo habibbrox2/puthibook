@@ -2634,7 +2634,9 @@ fn a_clicked_picture_is_selected_and_copied_in_its_original_format() {
     assert_eq!(h.state().views[i].session.picked_image.map(|p| (p.page, p.index)), Some((0, 0)));
     h.event(egui::Event::Copy);
     h.run_steps(2);
-    let (name, bytes) = h.state().last_copied_file.clone().expect("the image was copied as a file");
+    let copied = h.state().last_copied_file.clone();
+    let notice = crate::support::shown_notice(&h);
+    let (name, bytes) = copied.unwrap_or_else(|| panic!("the image was copied as a file; notice {notice:?}"));
     assert_eq!(name, "pic p1 img1.png");
     let decoded = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).unwrap().into_rgba8();
     assert_eq!(decoded.into_raw(), px.into_raw(), "lossless, at full size");
@@ -2721,7 +2723,8 @@ fn a_picture_copied_as_a_file_is_newer_than_the_copied_pages() {
     h.run_steps(2);
     h.get_by_label("Copy Image in Original Format").click();
     h.run_steps(2);
-    assert!(h.state().last_copied_file.is_some(), "the picture was copied as a file");
+    let notice = crate::support::shown_notice(&h);
+    assert!(h.state().last_copied_file.is_some(), "the picture was copied as a file; notice {notice:?}");
     assert!(h.execute("create.clipboard"));
     h.run_steps(2);
     assert_eq!(h.state().views.len(), 2, "the older pages didn't open");
@@ -2779,7 +2782,9 @@ fn a_picture_inside_form_artwork_under_text_is_selected_and_copied() {
     assert_eq!(h.state().views[i].session.picked_image.map(|p| (p.page, p.index)), Some((0, 0)));
     h.event(egui::Event::Copy);
     h.run_steps(2);
-    let (name, bytes) = h.state().last_copied_file.clone().expect("the picture was copied");
+    let copied = h.state().last_copied_file.clone();
+    let notice = crate::support::shown_notice(&h);
+    let (name, bytes) = copied.unwrap_or_else(|| panic!("the picture was copied; notice {notice:?}"));
     assert_eq!(name, "scan p1 img1.png");
     let png = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).unwrap().into_rgba8();
     assert_eq!(png.into_raw(), vec![255, 0, 0, 255, 0, 0, 255, 255]);

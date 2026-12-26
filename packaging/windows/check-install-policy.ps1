@@ -38,6 +38,11 @@ function Get-PackageTemplate($Database) {
   try { [string]$summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summary, @(7)) }
   finally { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($summary) }
 }
+function Get-DirectoryLongName([string] $DefaultDir) {
+  # WiX writes "shortname|longname" when the long name is not a valid 8.3 name (PuthiBook).
+  if ($DefaultDir.Contains('|')) { return $DefaultDir.Substring($DefaultDir.LastIndexOf('|') + 1) }
+  return $DefaultDir
+}
 $installer = $null; $database = $null; $session = $null
 try {
   $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -54,7 +59,7 @@ try {
     if ($properties.ContainsKey('ALLUSERS')) { throw 'Launcher must remain per-user; machine self-update is not part of this change.' }
     if ($properties['UpgradeCode'].Trim('{}') -ne $policy.upgradeCode) { throw 'Launcher upgrade identity changed.' }
     $dirs = @{}
-    foreach ($row in (Read-Rows $database 'SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`' 3)) { $dirs[$row[0]] = @($row[1],$row[2]) }
+    foreach ($row in (Read-Rows $database 'SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`' 3)) { $dirs[$row[0]] = @($row[1],(Get-DirectoryLongName $row[2])) }
     if ($dirs['INSTALLFOLDER'][0] -ne 'CraftSuiteFolder' -or $dirs['CraftSuiteFolder'][1] -ne 'PuthiBook' -or
         $dirs['CraftSuiteFolder'][0] -ne 'LocalProgramsFolder' -or $dirs['LocalProgramsFolder'][0] -ne 'LocalAppDataFolder') {
       throw 'Launcher new-install folder must be under the per-user PuthiBook suite root.'
@@ -85,7 +90,7 @@ try {
   if ($properties['UpgradeCode'].Trim('{}') -ne $policy.upgradeCode) { throw 'The existing upgrade identity must not change.' }
   $directories = @{}
   foreach ($row in (Read-Rows $database 'SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`' 3)) {
-    $directories[$row[0]] = @($row[1], $row[2])
+    $directories[$row[0]] = @($row[1], (Get-DirectoryLongName $row[2]))
   }
   if ($directories['INSTALLFOLDER'][0] -ne 'CraftSuiteFolder' -or
       $directories['CraftSuiteFolder'][1] -ne 'PuthiBook') { throw 'Expected the app under the PuthiBook suite folder.' }

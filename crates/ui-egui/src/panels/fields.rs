@@ -402,7 +402,7 @@ mod value_preview_tests {
     fn a_long_or_multiline_value_shows_its_start() {
         assert_eq!(value_preview("Ada"), "Ada");
         assert_eq!(value_preview("eighteen chars ok!"), "eighteen chars ok!");
-        assert_eq!(value_preview("PuthiBook renders forms well"), "PuthiBook renders …");
+        assert_eq!(value_preview("PuthiBook renders forms well"), "PuthiBook renders…");
         assert_eq!(value_preview("First line\rSecond line"), "First line…");
         assert_eq!(value_preview("First line\r\nSecond"), "First line…");
         assert_eq!(value_preview("Only line\n"), "Only line");
@@ -479,7 +479,7 @@ mod value_preview_tests {
     #[test]
     fn the_fields_list_shows_a_multiline_values_start() {
         let painted = painted_row("PuthiBook renders every page of the document\\rand keeps the form's fields as they were.", "100%", false);
-        assert!(painted.iter().any(|t| t == "PuthiBook renders …"), "the row shows the start of the field's value: {painted:?}");
+        assert!(painted.iter().any(|t| t == "PuthiBook renders…"), "the row shows the start of the field's value: {painted:?}");
     }
 
     /// Wide letters at a large interface size: the character cut alone is wider than the row leaves for a value.

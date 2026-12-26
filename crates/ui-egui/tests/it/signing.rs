@@ -156,7 +156,8 @@ fn create_signing_id(h: &mut Harness<'static, PuthiBookApp>) {
     // The toolbar has a Save too: the dialog's is the one.
     h.get_all_by_role(egui::accesskit::Role::Dialog).last().expect("the dialog").get_by_label("Save").click();
     h.run_steps(3);
-    assert_eq!(h.state().digital_ids.len(), 1);
+    let error = h.state().sign_draft.as_ref().and_then(|d| d.error.clone());
+    assert_eq!(h.state().digital_ids.len(), 1, "the digital ID was created: error {error:?}");
     assert!(std::path::Path::new(&h.state().digital_ids[0].path).exists(), "saved as a .p12");
     h.get_by_label("Grace Hopper");
     h.get_by_label("Continue").click();
