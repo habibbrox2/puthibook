@@ -47,3 +47,8 @@ logs/
 # Locally installed standalone tooling (scripts/install-osv-scanner.ps1)
 /tools/bin/
 
+
+# Self-signed signing certificates (local development)
+puthibook-codesign.pfx
+puthibook-android.keystore
+
