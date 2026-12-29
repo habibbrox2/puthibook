@@ -1,0 +1,81 @@
+[package]
+name = "puthibook"
+description = "PuthiBook - Secure, lightweight PDF workspace for Windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Help ▸ Check for updates: one HTTPS request to GitHub, over rustls with the OS's trusted roots.
+pdfcraft-ui-egui = { workspace = true }
+# The framework, through its facade (contract head): host, platform, automation, pages and quit,
+# and the UI runtime and window policy the window is installed with.
+craft = { workspace = true, features = ["platform", "automation", "automation-agents", "control-agents", "pages", "quit", "ui", "window"] }
+# Shared nightly-v1 profile isolation, launch protocol, and security fence.
+craft-nightly = { workspace = true }
+# `build_info`: the version and compile-time build label for `--version` and the log.
+pdfcraft-engine = { workspace = true }
+# The agent folders' rules for agents in the open window.
+pdfcraft-automation = { workspace = true }
+# `crypto_env`: the cryptography environment the engine opens files with.
+pdfcraft-platform = { workspace = true }
+# wgpu draws; OpenGL (glow) is the fallback when wgpu can't start on an old or unusual GPU or
+# driver, and can be chosen with PUTHIBOOK_RENDERER=gl.
+eframe = { workspace = true, features = ["default_fonts", "wgpu", "glow", "accesskit", "wayland", "x11", "persistence", "links", "clipboard"] }
+egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
+serde_json = { workspace = true }
+# Records from every crate go to standard error and the log file (`craft_platform::logs`).
+log = { workspace = true }
+# Native error dialog when a Nightly profile cannot be prepared.
+rfd = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Finder double-click / Open With / Dock drops arrive as Apple events; this audited crate
+# registers the handler (Objective-C interop needs unsafe, which our workspace forbids)
+# behind a safe API. Pinned exactly: review the diff before bumping.
+fmv-macos-events = "=0.1.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Asks the Wayland compositor which GPU it draws with (linux-dmabuf feedback), so the window is
+# drawn on that one (src/compositor_gpu.rs). Both are already in the tree through winit.
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+# Whether the window is on Wayland, where it can't bring itself forward (src/single_instance.rs).
+raw-window-handle = "0.6"
+
+[dev-dependencies]
+# Waits for wgpu's adapter, device and error-scope futures in tests (already in the tree through wgpu).
+pollster = "1.0"
+# Runs the app for a frame in tests, so what it shows (its notices) can be read.
+egui_kittest = { workspace = true, features = ["eframe"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Exercise the vendored Wayland scroll policy with the actual winit event type.
+winit = { version = "0.30", default-features = false, features = ["wayland"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# Which GPU drives which display (EnumDisplayDevices), so the window is drawn on the GPU that
+# shows it. Safe wrappers over Win32; only the `user` feature (which brings `kernel` with it),
+# and `advapi` for the session id that names the single-instance socket.
+winsafe = { version = "0.0.29", default-features = false, features = ["user", "advapi", "shell"] }
+# Single instance: later launches hand their files to the running app over a Unix domain
+# socket. `std` has no Unix sockets on Windows, and calling Winsock directly needs `unsafe` which
+# the workspace forbids. Pinned exactly, review before bumping.
+uds_windows = "=1.2.1"
+# Full-resolution taskbar and Alt+Tab icon (`ICON_BIG`). Set both window icons directly so
+# eframe cannot replace ICON_BIG with a system-sized copy.
+winit = { version = "0.30", default-features = false }
+
+[build-dependencies]
+# Icon + VERSIONINFO for puthibook.exe; build.rs only uses it when targeting Windows.
+winresource = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+# Update/adapt PuthiBook release feed; the app's update metadata lives in
+# `pdfcraft_ui_egui::UPDATE_APP`, configured as PuthiBook-owned.
+craft-update = { workspace = true }

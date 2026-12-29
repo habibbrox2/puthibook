@@ -1,0 +1,327 @@
+{
+  "id": "puthibook",
+  "name": "PuthiBook",
+  "upgradeCode": "2E609CA0-2F9D-41C5-9487-F128E285B52B",
+  "sources": [
+    "puthibook.wxs",
+    "installer-ui.wxs"
+  ],
+  "icon": "assets/brand/puthibook/puthibook.ico",
+  "localization": [],
+  "extensions": [],
+  "payloads": [
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "puthibook.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\puthibook.exe",
+      "",
+      "[#PuthiBookExe]"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\PuthiBook.Document",
+      "",
+      "PDF Document"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\PuthiBook.Document\\DefaultIcon",
+      "",
+      "\"[#PuthiBookExe]\",-2"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\PuthiBook.Document\\shell\\open\\command",
+      "",
+      "\"[#PuthiBookExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\PuthiBook.Document",
+      "TypeOverlay",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.pdf\\OpenWithProgids",
+      "PuthiBook.Document",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\puthibook.exe",
+      "FriendlyAppName",
+      "PuthiBook"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\puthibook.exe\\DefaultIcon",
+      "",
+      "\"[#PuthiBookExe]\",-2"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\puthibook.exe\\SupportedTypes",
+      ".pdf",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\puthibook.exe\\shell\\open\\command",
+      "",
+      "\"[#PuthiBookExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\PuthiBook\\Capabilities",
+      "ApplicationName",
+      "PuthiBook"
+    ],
+    [
+      "-1",
+      "Software\\PuthiBook\\Capabilities",
+      "ApplicationDescription",
+      "Open-source PDF workbench"
+    ],
+    [
+      "-1",
+      "Software\\PuthiBook\\Capabilities",
+      "ApplicationIcon",
+      "[#PuthiBookExe],0"
+    ],
+    [
+      "-1",
+      "Software\\PuthiBook\\Capabilities\\FileAssociations",
+      ".pdf",
+      "PuthiBook.Document"
+    ],
+    [
+      "-1",
+      "Software\\RegisteredApplications",
+      "PuthiBook",
+      "Software\\PuthiBook\\Capabilities"
+    ],
+    [
+      "-1",
+      "Software\\PuthiBook\\Shortcuts",
+      "StartMenu",
+      "#1"
+    ],
+    [
+      "-1",
+      "Software\\PuthiBook\\Shortcuts",
+      "Desktop",
+      "#1"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiBook.Edit",
+      "",
+      "Edit with PuthiBook"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiBook.Edit",
+      "Icon",
+      "\"[#PuthiBookExe]\",0"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiBook.Edit",
+      "MultiSelectModel",
+      "Document"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\PuthiBook.Edit\\command",
+      "",
+      "\"[#PuthiBookExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.png\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.png\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.png\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpg\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpg\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpg\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpeg\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpeg\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpeg\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.tif\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.tif\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.tif\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.tiff\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.tiff\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.tiff\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.gif\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.gif\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.gif\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.bmp\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.bmp\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.bmp\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jp2\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jp2\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jp2\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.j2k\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.j2k\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.j2k\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpx\\shell\\PuthiBook.CreatePdf",
+      "",
+      "Create PDF with PuthiBook\u2026"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpx\\shell\\PuthiBook.CreatePdf",
+      "MultiSelectModel",
+      "Single"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\SystemFileAssociations\\.jpx\\shell\\PuthiBook.CreatePdf\\command",
+      "",
+      "\"[#PuthiBookExe]\" --create-images \"%1\""
+    ]
+  ],
+  "mode": "dualScope"
+}
