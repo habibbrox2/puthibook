@@ -8,6 +8,7 @@
     2. Azure Trusted Signing:             AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET,
                                           AZURE_SIGNING_ENDPOINT (e.g. https://eus.codesigning.azure.net),
                                           AZURE_SIGNING_ACCOUNT, AZURE_CERT_PROFILE
+                                          TRUSTED_SIGNING_CLIENT_VERSION, TRUSTED_SIGNING_CLIENT_SHA256
   With neither, it prints a warning and leaves the files unsigned (exit code 0), so test builds
   still produce installers. Nightly callers require signing with -Required and can check signing
   configuration with -Required -CheckOnly. Compilation uses the separate -CheckBuildEnvironment
@@ -15,6 +16,8 @@
 
   This is the one place to adapt when the signing setup changes (an HSM/cloud key, a different
   timestamp server, ...). Optional overrides: WINDOWS_TIMESTAMP_URL, SIGNTOOL (path to signtool.exe).
+  For Azure Trusted Signing, the Microsoft.Trusted.Signing.Client package download is pinned by
+  version+SHA256 and verified before use. Timestamp defaults use HTTPS.
 
 .EXAMPLE
   pwsh packaging/windows/sign.ps1 dist/puthibook.exe dist/PuthiBook.msi
@@ -93,7 +96,7 @@ try {
     Write-Output "Signing with WINDOWS_CERTIFICATE: $($Files -join ', ')"
     $pfx = Join-Path $tmp 'cert.pfx'
     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'https://timestamp.digicert.com' }
     $signArgs = $common + @('/tr', $ts, '/f', $pfx)
     if ($env:WINDOWS_CERTIFICATE_PASSWORD) { $signArgs += @('/p', $env:WINDOWS_CERTIFICATE_PASSWORD) }
     Invoke-SignTool ($signArgs + $Files)
@@ -103,7 +106,18 @@ try {
     # The dlib authenticates with DefaultAzureCredential, which reads AZURE_TENANT_ID,
     # AZURE_CLIENT_ID and AZURE_CLIENT_SECRET from the environment.
     $pkg = Join-Path $tmp 'trusted-signing.zip'
-    Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Trusted.Signing.Client' -OutFile $pkg
+    $clientVersion = $env:TRUSTED_SIGNING_CLIENT_VERSION
+    $clientSha256 = $env:TRUSTED_SIGNING_CLIENT_SHA256
+    if (-not $clientVersion -or -not $clientSha256) {
+      throw 'Azure Trusted Signing requires TRUSTED_SIGNING_CLIENT_VERSION and TRUSTED_SIGNING_CLIENT_SHA256 for a verified Microsoft.Trusted.Signing.Client download'
+    }
+    $pkgUri = "https://www.nuget.org/api/v2/package/Microsoft.Trusted.Signing.Client/$clientVersion"
+    Invoke-WebRequest -Uri $pkgUri -OutFile $pkg
+    $actualSha256 = (Get-FileHash -LiteralPath $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+    $expectedSha256 = $clientSha256.Trim().ToLowerInvariant()
+    if ($actualSha256 -ne $expectedSha256) {
+      throw "Microsoft.Trusted.Signing.Client SHA256 mismatch (expected $expectedSha256, got $actualSha256)"
+    }
     Expand-Archive -Path $pkg -DestinationPath (Join-Path $tmp 'client') -Force
     $dlib = Get-ChildItem -Path (Join-Path $tmp 'client') -Recurse -Filter Azure.CodeSigning.Dlib.dll |
       Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
@@ -114,7 +128,7 @@ try {
       CodeSigningAccountName = $env:AZURE_SIGNING_ACCOUNT
       CertificateProfileName = $env:AZURE_CERT_PROFILE
     } | ConvertTo-Json | Set-Content -Path $metadata -Encoding utf8
-    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.acs.microsoft.com' }
+    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'https://timestamp.acs.microsoft.com' }
     Invoke-SignTool ($common + @('/tr', $ts, '/dlib', $dlib.FullName, '/dmdf', $metadata) + $Files)
   }
   Invoke-SignTool (@('verify', '/pa', '/v') + $Files)
