@@ -179,7 +179,32 @@ jobs:
               raise SystemExit("::error::Cargo.toml [workspace.package] has no version")
           old = version_match.group(1)
           updated_block = block[:version_match.start()] + f'version = "{version}"' + block[version_match.end():]
-          cargo_path.write_text(text[:match.start(1)] + updated_block + text[match.end(1):], encoding="utf-8")
+          text = text[:match.start(1)] + updated_block + text[match.end(1):]
+
+          # Internal path dependencies in [workspace.dependencies] pin an explicit
+          # version requirement equal to the workspace version. Bump them with the
+          # workspace, or cargo refuses the release version ("failed to select a
+          # version for the requirement ... candidate versions found which didn't match").
+          lines = text.splitlines(keepends=True)
+          dep_updates = 0
+          old_requirement = f'version = "{old}"'
+          new_requirement = f'version = "{version}"'
+          for index, line in enumerate(lines):
+              if 'path = "crates/' in line and old_requirement in line:
+                  lines[index] = line.replace(old_requirement, new_requirement, 1)
+                  dep_updates += 1
+          leftover = [
+              line.strip()
+              for line in lines
+              if 'path = "crates/' in line and re.search(r'version\s*=\s*"[^"]+"', line) and new_requirement not in line
+          ]
+          if dep_updates == 0 or leftover:
+              raise SystemExit(
+                  "::error::Cargo.toml internal path dependency versions did not align to "
+                  + version
+                  + (": " + "; ".join(leftover) if leftover else "")
+              )
+          cargo_path.write_text("".join(lines), encoding="utf-8")
 
           lock_path = Path("Cargo.lock")
           lock = lock_path.read_text(encoding="utf-8")
@@ -194,7 +219,7 @@ jobs:
           lock_path.write_text("".join(out), encoding="utf-8")
           if updated == 0:
               raise SystemExit("::error::Cargo.lock has no workspace packages at the old version " + old)
-          print(f"Cargo workspace version {old} -> {version} ({updated} lockfile entries)")
+          print(f"Cargo workspace version {old} -> {version} ({dep_updates} path dependencies, {updated} lockfile entries)")
           PY
             grep -A5 '^\[workspace\.package\]$' Cargo.toml | grep -qx "version = \"$version\""
           }
