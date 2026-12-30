@@ -591,8 +591,11 @@ jobs:
           if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
+        # dtolnay/rust-toolchain@stable only defaults the toolchain input on the
+        # moving `stable` branch. A SHA pin to the base action requires it explicitly.
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
+          toolchain: stable
           targets: x86_64-pc-windows-msvc
 
       - name: Verify native version matches release version
