@@ -14,8 +14,8 @@ Two active repository rulesets are configured through the GitHub API:
 
 | Ruleset | ID | Target | Include | Rules |
 | --- | --- | --- | --- | --- |
-| Workflow-only release branches | 29206568 | Branch | `refs/heads/release/v*` | Block force pushes |
-| Immutable PuthiBook version tags | 29206570 | Tag | `refs/tags/v*` | Restrict updates, Restrict deletions |
+| Workflow-only release branches | 30921169 | Branch | `refs/heads/release/v*` | Block force pushes |
+| Immutable PuthiBook version tags | 30921238 | Tag | `refs/tags/v*` | Restrict updates, Restrict deletions |
 
 Neither ruleset has a bypass actor. That is deliberate, see the limitation
 below.
