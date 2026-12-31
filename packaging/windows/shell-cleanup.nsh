@@ -1,15 +1,8 @@
-; PuthiBook NSIS include (used by electron-builder nsis.include)
-; Keeps Explorer shell-integration cleanup aligned with src/shell-integration.js.
+; Legacy Explorer shell verb cleanup for PuthiBook / PuthiFlow.
+; Removes HKCU keys left by the retired Electron app and earlier PuthiFlow builds.
+; Used by packaging/windows/puthibook-installer.nsi (Rust NSIS setup).
 
-!macro customInstall
-  ; Shell integration is registered by the app at runtime (HKCU, no elevation).
-  ; Nothing to clean up at install time; legacy brands are removed by the
-  ; app on first packaged launch and by customUnInstall below.
-!macroend
-
-!macro customUnInstall
-  ; Remove Explorer verbs from both brands: new PuthiBook keys (normal
-  ; uninstall) and legacy PuthiFlow keys (migration/rollback leftovers).
+!macro CleanLegacyShellKeys
   DeleteRegKey HKCU "Software\Classes\*\shell\PuthiBook.Combine"
   DeleteRegKey HKCU "Software\Classes\PuthiBook.Integration"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avif\shell\PuthiBook.Combine"

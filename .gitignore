@@ -1,5 +1,5 @@
-# Dependencies
-node_modules/
+# Dependencies (legacy Node/Electron removed; cargo uses target/)
+/node_modules/
 
 # Logs
 logs/
@@ -10,7 +10,7 @@ logs/
 *.seed
 *.env.local
 
-# Dependency management
+# Dependency management (legacy Node/npm)
 /yarn-dep-version.txt
 /npm-debug.log
 
@@ -18,10 +18,8 @@ logs/
 /dist
 /installer
 
-# Build output: generated NSIS leftovers are ignored, but the installer
-# script that the packaging config references is source and must be tracked.
-/build/*
-!/build/installer.nsh
+# Build output
+/build/
 
 # OCR language data downloaded by tesseract.js at runtime
 *.traineddata

@@ -14,6 +14,10 @@
   configuration with -Required -CheckOnly. Compilation uses the separate -CheckBuildEnvironment
   mode, without importing signing keys.
 
+  With -AllowUntrustedRoot, a self-signed certificate is accepted (signature
+  integrity via Get-AuthenticodeSignature, without chain-trust verification),
+  which is needed when the configured certificate is self-signed.
+
   This is the one place to adapt when the signing setup changes (an HSM/cloud key, a different
   timestamp server, ...). Optional overrides: WINDOWS_TIMESTAMP_URL, SIGNTOOL (path to signtool.exe).
   For Azure Trusted Signing, the Microsoft.Trusted.Signing.Client package download is pinned by
@@ -27,7 +31,8 @@ param(
   [string[]] $Files,
   [switch] $Required,
   [switch] $CheckOnly,
-  [switch] $CheckBuildEnvironment
+  [switch] $CheckBuildEnvironment,
+  [switch] $AllowUntrustedRoot
 )
 $ErrorActionPreference = 'Stop'
 
@@ -35,9 +40,14 @@ function Write-Warn([string] $Message) {
   if ($env:GITHUB_ACTIONS) { Write-Output "::warning::$Message" } else { Write-Warning $Message }
 }
 
-function Assert-AuthenticodeSignature($Signature) {
-  if (-not $Signature -or [string]$Signature.Status -cne 'Valid' -or -not $Signature.SignerCertificate) {
-    throw 'Required signing must produce a valid Authenticode signature and signer certificate'
+function Assert-AuthenticodeSignature($Signature, [switch] $AllowUntrustedRoot) {
+  if (-not $Signature -or -not $Signature.SignerCertificate) {
+    throw 'Required signing must produce an Authenticode signature and signer certificate'
+  }
+  $trusted = $Signature.Status -ceq 'Valid'
+  $selfSigned = $AllowUntrustedRoot -and $Signature.Status -ceq 'UnknownError'
+  if (-not $trusted -and -not $selfSigned) {
+    throw "Required signing failed signature verification (status: $($Signature.Status))"
   }
 }
 
@@ -131,9 +141,22 @@ try {
     $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'https://timestamp.acs.microsoft.com' }
     Invoke-SignTool ($common + @('/tr', $ts, '/dlib', $dlib.FullName, '/dmdf', $metadata) + $Files)
   }
-  Invoke-SignTool (@('verify', '/pa', '/v') + $Files)
+  if ($AllowUntrustedRoot) {
+    foreach ($file in $Files) {
+      $signature = Get-AuthenticodeSignature -LiteralPath $file
+      if (-not $signature.SignerCertificate -or ($signature.Status -cne 'Valid' -and $signature.Status -cne 'UnknownError')) {
+        throw "Signature verification failed for $file (status: $($signature.Status))"
+      }
+      if ($signature.Status -ceq 'UnknownError') {
+        Write-Warn "Signature applied to $file, but its certificate chain is not trusted on this machine (self-signed certificate)."
+      }
+    }
+  }
+  else {
+    Invoke-SignTool (@('verify', '/pa', '/v') + $Files)
+  }
   if ($Required) {
-    foreach ($file in $Files) { Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) }
+    foreach ($file in $Files) { Assert-AuthenticodeSignature (Get-AuthenticodeSignature -LiteralPath $file) -AllowUntrustedRoot:$AllowUntrustedRoot }
   }
 }
 finally {

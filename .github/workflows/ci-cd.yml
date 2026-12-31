@@ -15,9 +15,6 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  NODE_VERSION: '24'
-
 jobs:
   preflight:
     name: Preflight
@@ -31,137 +28,125 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in package-lock.json build/installer.nsh; do
+          for file in Cargo.toml Cargo.lock packaging/windows/puthibook-installer.nsi packaging/windows/shell-cleanup.nsh scripts/rust-installer-smoke.ps1; do
             git ls-files --error-unmatch "$file" >/dev/null || {
               echo "::error::$file must be tracked for reproducible CI"
               exit 1
             }
           done
+          if git ls-files --error-unmatch package.json >/dev/null 2>&1; then
+            echo "::error::Legacy Node/Electron package.json must not be tracked in the Rust-only app"
+            exit 1
+          fi
 
-  lint:
-    name: ESLint
+  rust-check:
+    name: Rust workspace check
     needs: preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+          toolchain: stable
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
 
-      - name: Run lint
-        run: npm run lint
+      - name: Check native workspace
+        run: cargo check --locked --workspace --exclude xtask
 
-  test:
-    name: Jest Tests
+  rust-test:
+    name: Rust core tests
     needs: preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+          toolchain: stable
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
 
-      - name: Run Jest
-        run: npm test -- --runInBand
+      - name: Bengali / Bijoy / OCR tests
+        run: cargo test --locked -p puthibook-bangla
 
-      - name: Verify PDF engines
-        run: |
-          node scripts/pdf-verify.mjs
-          node scripts/pdf-ops-verify.mjs
+      - name: Redaction tests
+        run: cargo test --locked -p pdfcraft-redact --lib -- redaction
 
-  windows-updater-build:
-    name: Windows Auto-Update Artifact Smoke Test
+      - name: Engine tests
+        run: cargo test --locked -p pdfcraft-engine --lib
+
+  windows-installer-smoke:
+    name: Windows Rust NSIS installer smoke
     needs: preflight
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
 
-      - name: Build unsigned NSIS installer and update metadata
-        run: npx electron-builder --win --x64 --publish never --config.win.signAndEditExecutable=false
+      - name: Build native executable
+        shell: pwsh
+        env:
+          PUTHIBOOK_BUILD_CHANNEL: stable
+          PUTHIBOOK_BUILD_SHA: ${{ github.sha }}
+          PUTHIBOOK_REQUIRE_WINRES: 1
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PUTHIBOOK_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+          cargo build --release --locked -p puthibook --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE." }
 
-      - name: Verify Windows auto-update artifacts
+      - name: Locate or install NSIS
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $output = 'installer'
-          $installer = Get-ChildItem "$output/PuthiBook-Setup-*.exe" -File
-          if (-not $installer) { throw 'NSIS installer was not produced.' }
-          $manifest = Join-Path $output 'latest.yml'
-          if (-not (Test-Path $manifest)) { throw 'latest.yml was not produced.' }
-          $yaml = Get-Content $manifest -Raw
-          if ($yaml -notmatch '(?m)^version: ') { throw 'latest.yml has no version.' }
-          if ($yaml -notmatch '(?m)^path: ') { throw 'latest.yml has no installer path.' }
-          $blockmaps = @(Get-ChildItem "$output/*.blockmap" -File)
-          if ($blockmaps.Count -eq 0) { throw 'NSIS .blockmap was not produced.' }
-          Get-FileHash $installer.FullName -Algorithm SHA256
-          Get-Item $manifest | Select-Object Name, Length
-          $blockmaps | Select-Object Name, Length
+          $makensis = Get-Command makensis.exe -ErrorAction SilentlyContinue
+          if (-not $makensis) {
+            $candidate = 'C:\Program Files (x86)\NSIS\makensis.exe'
+            if (Test-Path $candidate) {
+              Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $candidate)
+            } else {
+              choco install nsis -y --no-progress
+              Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files (x86)\NSIS'
+            }
+          }
 
-      - name: Upload Windows updater smoke artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: puthibook-windows-updater-smoke
-          path: |
-            installer/PuthiBook-Setup-*.exe
-            installer/latest.yml
-            installer/*.blockmap
-          if-no-files-found: error
-          retention-days: 7
+      - name: Build NSIS setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $exe = (Resolve-Path 'target\x86_64-pc-windows-msvc\release\puthibook.exe').Path
+          $out = Join-Path (Get-Location) "PuthiBook-Setup-$version.exe"
+          & makensis.exe "/DVERSION=$version" "/DPUTHIBOOK_EXE=$exe" "/DOUTFILE=$out" 'packaging\windows\puthibook-installer.nsi'
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE." }
+          if (-not (Test-Path $out)) { throw 'NSIS setup was not produced.' }
+          Write-Host "Built $out"
+          Get-FileHash $out -Algorithm SHA256
 
-  e2e-windows:
-    name: Electron E2E (Playwright + axe)
-    needs: preflight
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run Electron end-to-end and accessibility tests
-        run: npm run test:e2e
-
-      - name: Upload E2E artifacts
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: puthibook-e2e-artifacts
-          path: |
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Run installer smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+          & ./scripts/rust-installer-smoke.ps1 -InstallerPath "PuthiBook-Setup-$version.exe" -ExpectedVersion $version

@@ -2,8 +2,8 @@
 
 The production workflow is the only intended writer to temporary release/vX.Y.Z
 branches. It runs only through a manual workflow_dispatch from main. It creates
-the version branch, commits the version bump (desktop `package.json` and Android
-`gradle.properties` version/versionCode), creates the tag, builds the Windows and
+the version branch, commits the version bump (Cargo workspace `Cargo.toml`/`Cargo.lock`
+and Android `gradle.properties`), creates the tag, builds the Windows and
 Android assets from that exact commit in parallel, publishes all assets, verifies
 the release, fast-forwards `main` to the release commit (stable releases only),
 and deletes only that temporary branch after verification.
