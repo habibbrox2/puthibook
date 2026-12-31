@@ -2,7 +2,7 @@
 
 > **Read. Create. Organize.**
 
-A secure, lightweight PDF workspace for Windows desktop and Android, with modern Bengali-inspired branding.
+A secure, lightweight native PDF workspace for Windows and Android, with modern Bengali-inspired branding.
 
 ![PuthiBook](assets/brand/puthibook/puthibook-wordmark-horizontal-light.svg)
 
@@ -10,9 +10,9 @@ A secure, lightweight PDF workspace for Windows desktop and Android, with modern
 
 ## 📖 Overview
 
-PuthiBook is a desktop PDF viewer built with Electron, React, and pdfjs-dist. It features a clean, Adobe Reader-inspired interface with secure IPC architecture, Bengali cultural branding, and essential PDF viewing tools.
+PuthiBook's Windows desktop app is a **native Rust/egui application** (`apps/puthibook` + `crates/`). The retired Node.js + Electron desktop app was removed in the 2.0 release; see the [v2.0.0 release notes](https://github.com/habibbrox2/puthibook/releases) for the manual uninstall notice when upgrading from 1.4.x.
 
-PuthiBook uses a **hybrid architecture**: one project targeting both **Windows** and **Android**. The Windows desktop app (Electron) lives at the repository root, and the Android app (Kotlin/Compose UI with a Rust PDF engine) lives in [`android/`](android/). Both platforms share branding, docs, and a unified release workflow.
+PuthiBook uses a **hybrid architecture**: one project targeting both **Windows** (native Rust/egui) and **Android** (Kotlin/Compose UI with a Rust PDF engine) in [`android/`](android/). Both platforms share branding, docs, and a unified release workflow.
 
 **Project Name:** PuthiBook (পুথি = "book/manuscript" in Bengali + Book)
 
@@ -24,14 +24,10 @@ PuthiBook uses a **hybrid architecture**: one project targeting both **Windows**
 
 | Feature | Description |
 |---------|-------------|
-| 🔒 **Secure IPC** | ContextBridge API with contextIsolation + nodeIntegration: false |
-| 📄 **PDF Viewing** | Render PDFs using pdfjs-dist v4 |
-| 🔍 **Zoom Controls** | Zoom in/out, fit to width |
-| 🔄 **Rotate Pages** | Rotate left/right (90° increments) |
-| ⬇️ **Download** | Save rendered pages as images |
-| 🖨️ **Print** | Print PDF documents |
-| 🎨 **Modern UI** | Navy/Blue/Orange brand palette, sidebar navigation |
-| 🪟 **Windows Installer** | NSIS installer with desktop & start menu shortcuts |
+| 🧩 **Native Rust/egui UI** | Fast, self-contained Windows executable (`puthibook.exe`) with no Node.js or Chromium runtime |
+| 📄 **PDF viewing & editing** | Rust PDF engine crates under `crates/` (render, edit, organize, redact, sign, OCR) |
+| 🇧🇩 **Bengali / Bijoy support** | Bengali OCR and legacy Bijoy-to-Unicode conversion/shaping (`crates/puthibook-bangla`) |
+| 🪟 **Windows installer** | Native NSIS setup (`PuthiBook-Setup-<version>.exe`) + portable ZIP |
 | 🤖 **Android App** | Kotlin/Compose UI with a Rust PDF engine, in [`android/`](android/) |
 
 ---
@@ -44,9 +40,8 @@ PuthiBook uses a **hybrid architecture**: one project targeting both **Windows**
 | Wordmark (horizontal, dark) | `assets/brand/puthibook/puthibook-wordmark-horizontal-dark.svg` | dark surfaces |
 | Wordmark (vertical, light) | `assets/brand/puthibook/puthibook-wordmark-vertical-light.svg` | stacked lockups |
 | Wordmark (vertical, dark) | `assets/brand/puthibook/puthibook-wordmark-vertical-dark.svg` | stacked lockups, dark |
-| App mark | `assets/brand/puthibook/puthibook-mark.svg` | square placements, favicon, empty state |
+| App mark | `assets/brand/puthibook/puthibook-mark.svg` | square placements, favicon |
 | Windows icon | `assets/brand/puthibook/puthibook.ico` | app, installer, shortcuts |
-| UI icons | `#pf-icon-sprite` in `src/index.html` | toolbar, sidebar, menus, editor tools |
 
 <p align="center"><img src="assets/brand/puthibook/puthibook-wordmark-horizontal-light.svg" alt="PuthiBook logo" width="440" /></p>
 
@@ -54,14 +49,10 @@ PuthiBook uses a **hybrid architecture**: one project targeting both **Windows**
 
 ## 🛠️ Tech Stack
 
-| Component | Version |
-|-----------|---------|
-| Electron | ^30.5.1 |
-| React | ^18.2.0 |
-| pdfjs-dist | ^4.0.378 |
-| Electron Forge | 5.2.4 |
-| ESLint | ^8.57.0 |
-| Jest | ^29.7.0 |
+| Component | Technology |
+|-----------|------------|
+| Windows desktop | Rust 2024 + egui (`apps/puthibook`, `crates/`) |
+| Windows installer | NSIS (`packaging/windows/puthibook-installer.nsi`), signed with `packaging/windows/sign.ps1` |
 | Android UI | Kotlin + Jetpack Compose |
 | Android engine | Rust (`android/crates/`) |
 
@@ -69,85 +60,74 @@ PuthiBook uses a **hybrid architecture**: one project targeting both **Windows**
 
 ## 🚀 Installation & Usage
 
-### Development
+### Development (Windows)
 
 ```bash
-# Clone the repository
 git clone https://github.com/habibbrox2/puthibook.git
 cd puthibook
-
-# Install dependencies
-npm install
-
-# Start development mode
-npm start
+cargo check --locked --workspace --exclude xtask
+cargo run --locked -p puthibook
 ```
 
 ### Production Build (Windows)
 
 ```bash
-# Build the NSIS installer
-npm run dist
+# Build the native executable (MSVC target, static CRT)
+cargo build --release --locked -p puthibook --target x86_64-pc-windows-msvc
 
-# Output: installer/PuthiBook-Setup-<version>.exe (latest release: 1.4.0)
+# Build the NSIS setup (requires makensis)
+makensis /DVERSION=2.0.0 /DPUTHIBOOK_EXE=target\x86_64-pc-windows-msvc\release\puthibook.exe^
+  /DOUTFILE=PuthiBook-Setup-2.0.0.exe packaging\windows\puthibook-installer.nsi
 ```
 
-### Portable Build
+Official releases are built and published by `.github/workflows/production-release.yml` (manual `workflow_dispatch` from `main` with the `confirm_protections` gate). Assets include `PuthiBook-Setup-<version>.exe`, `puthibook-<version>-windows-x64-portable.zip`, Android APKs, and `SHA256SUMS.txt`.
 
-```bash
-# Build portable directory
-npm run make
-
-# Output: dist/PuthiBook-win32-x64/PuthiBook.exe
-```
+**Upgrading from 1.4.x (Electron):** uninstall the old PuthiBook from Windows Settings → Apps before installing 2.x. The Electron installer and its `latest.yml` update feed are no longer published.
 
 ---
 
 ## 🏗️ Project Structure
 
 ```text
-PuthiBook/                      # One project: Windows desktop + Android
-├── src/                        # Electron desktop app (main/preload/renderer/UI)
-├── assets/                     # Desktop branding/fonts/OCR/sample assets
-├── build/                      # Desktop packaging includes (NSIS)
-├── scripts/                    # Verification/build helper scripts
-├── tests/                      # Desktop Jest tests
+PuthiBook/                      # One project: native Windows desktop + Android
+├── apps/puthibook/             # Native Rust/egui Windows app shell
+├── crates/                     # Rust PDF engine, UI, Bengali/Bijoy, OCR, redaction
+├── packaging/windows/          # NSIS setup, signing and packaging scripts
+├── scripts/                    # Release version and smoke test helpers
+├── assets/                     # Branding/fonts/OCR/sample assets
 ├── docs/                       # Docs/audits/reports/roadmap
-├── .github/workflows/          # Desktop + Android CI and unified production release
+├── .github/workflows/          # Rust CI and unified production release
 ├── android/                    # Android app (Kotlin/Compose + Rust engine)
 │   ├── android/                # Gradle/Compose application
-│   ├── crates/                 # Rust engine crates
-│   └── .github/workflows/      # Legacy Android-only workflows (inactive; root workflows are authoritative)
-├── package.json
+│   └── crates/                 # Rust engine crates
+├── Cargo.toml / Cargo.lock
 └── README.md
 ```
 
 ### Repository boundary
 - **Single repository policy:** Windows desktop app and Android app are parts of the same PuthiBook project and live in one Git repository.
 - `android/` is the Android half of the project (Rust/Gradle), not a separate repository.
-- Desktop (Electron) and Android have separate build/test CI workflows. Production releases are unified in `.github/workflows/production-release.yml` (manual `workflow_dispatch` from `main`), which builds Windows and Android release jobs in parallel and publishes both asset sets to the same release; versioning and source control are managed together.
+- Windows and Android have separate build/test CI jobs. Production releases are unified in `.github/workflows/production-release.yml`, which builds Windows and Android release jobs in parallel and publishes both asset sets to the same release; versioning and source control are managed together via `Cargo.toml`, `Cargo.lock`, and `android/android/gradle.properties`.
 
 ## 🔒 Security
 
-PuthiBook follows Electron security best practices:
-
-- ✅ `contextIsolation: true` — Prevents renderer access to Node.js APIs
-- ✅ `nodeIntegration: false` — Disables Node.js in renderer process
-- ✅ `contextBridge.exposeInMainWorld` — Secure API exposure only
-- ✅ IPC channel validation — Input sanitization on all messages
-- ✅ File dialog handled in main process only
+- Native Rust executable with Authenticode signing support (`packaging/windows/sign.ps1`, SHA-256 + HTTPS timestamp).
+- SHA-pinned GitHub Actions in CI and release workflows.
+- Release rulesets protect `release/v*` branches from force pushes and `v*` tags from updates/deletions.
+- Redaction applies real destructive content removal with independent verification (`crates/redact`).
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-# Run all tests
-npm test
-
-# Run linter
-npm run lint -- --fix
+cargo check --locked --workspace --exclude xtask
+cargo test --locked -p puthibook-bangla
+cargo test --locked -p pdfcraft-redact --lib -- redaction
+cargo test --locked -p pdfcraft-engine --lib
 ```
+
+CI also builds the native Windows NSIS setup and runs `scripts/rust-installer-smoke.ps1` on a Windows runner.
 
 ---
 
@@ -160,19 +140,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 ## 📄 License
 
 MIT License — see [LICENSE](LICENSE)
-
----
-
-## 📊 Roadmap
-
-- [x] Secure IPC architecture
-- [x] PDF viewing with pdfjs-dist
-- [x] Windows installer (NSIS)
-- [ ] Page navigation thumbnails
-- [ ] Dark mode / Night mode
-- [ ] PDF annotations & highlights
-- [ ] Multiple tab support
-- [ ] macOS & Linux builds
 
 ---
 

@@ -77,11 +77,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-
       - name: Prepare immutable release source
         id: release
         shell: bash
@@ -90,6 +85,7 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
+          VERSION_TOOL='scripts/release-version.py'
           git fetch --no-tags origin main
           MAIN_SHA="$(git rev-parse origin/main)"
           CHECKED_OUT_SHA="$(git rev-parse HEAD)"
@@ -98,7 +94,7 @@ jobs:
             exit 1
           fi
 
-          CURRENT_VERSION="$(node -p "require('./package.json').version")"
+          CURRENT_VERSION="$(python3 "$VERSION_TOOL" get Cargo.toml)"
           LATEST_STABLE_TAG="$(
             git tag --list 'v*' |
               grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' |
@@ -110,119 +106,11 @@ jobs:
             TAG_VERSION="${LATEST_STABLE_TAG#v}"
             HIGHEST_VERSION="$(printf '%s\n' "$CURRENT_VERSION" "$TAG_VERSION" | sort -V | tail -n 1)"
             if [[ "$HIGHEST_VERSION" != "$TAG_VERSION" ]]; then
-              echo "::error::package.json version ($CURRENT_VERSION) is ahead of latest stable tag ($LATEST_STABLE_TAG). Reconcile version drift before releasing."
+              echo "::error::Cargo.toml version ($CURRENT_VERSION) is ahead of latest stable tag ($LATEST_STABLE_TAG). Reconcile version drift before releasing."
               exit 1
             fi
             BASE_VERSION="$TAG_VERSION"
           fi
-
-          calculate_next_version() {
-            npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
-            npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
-            local next_version
-            next_version="$(node -p "require('./package.json').version")"
-            git checkout -- package.json package-lock.json
-            printf '%s' "$next_version"
-          }
-
-          android_version_code() {
-            node -e '
-              const version = process.argv[1];
-              const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(version);
-              if (!m) { console.error("::error::Invalid Android version: " + version); process.exit(1); }
-              const major = Number(m[1]), minor = Number(m[2]), patch = Number(m[3]);
-              const suffix = m[4] || "";
-              const preMatch = suffix ? /(?:^|\.)(\d+)$/.exec(suffix) : null;
-              const pre = suffix ? (preMatch ? Number(preMatch[1]) : 1) : 99;
-              if (minor >= 100 || patch >= 100 || (suffix && (pre < 1 || pre > 98))) {
-                console.error("::error::Unsupported Android version: " + version);
-                process.exit(1);
-              }
-              process.stdout.write(String(((major * 100 + minor) * 100 + patch) * 100 + pre));
-            ' "$1"
-          }
-
-          write_android_version() {
-            local version="$1"
-            local file="android/android/gradle.properties"
-            local code
-            if [[ ! -f "$file" ]]; then
-              echo "::error::Missing $file; cannot align Android release version."
-              exit 1
-            fi
-            code="$(android_version_code "$version")"
-            sed -i -e "s/^pdfcraft\\.version=.*/pdfcraft.version=$version/" \
-              -e "s/^pdfcraft\\.versionCode=.*/pdfcraft.versionCode=$code/" "$file"
-            grep -qx "pdfcraft.version=$version" "$file"
-            grep -qx "pdfcraft.versionCode=$code" "$file"
-          }
-
-          # Align the native Rust workspace version with the release version so the
-          # PuthiBook executable's PE ProductVersion and the craft-update feed asset
-          # name agree with the release tag.
-          write_cargo_version() {
-            local version="$1"
-            python3 - "$version" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          version = sys.argv[1]
-          cargo_path = Path("Cargo.toml")
-          text = cargo_path.read_text(encoding="utf-8")
-          match = re.search(r"(?ms)^\[workspace\.package\]\s*$(.*?)(?=^\[)", text)
-          if not match:
-              raise SystemExit("::error::Cargo.toml has no [workspace.package] section")
-          block = match.group(1)
-          version_match = re.search(r'(?m)^version\s*=\s*"([^"]+)"\s*$', block)
-          if not version_match:
-              raise SystemExit("::error::Cargo.toml [workspace.package] has no version")
-          old = version_match.group(1)
-          updated_block = block[:version_match.start()] + f'version = "{version}"' + block[version_match.end():]
-          text = text[:match.start(1)] + updated_block + text[match.end(1):]
-
-          # Internal path dependencies in [workspace.dependencies] pin an explicit
-          # version requirement equal to the workspace version. Bump them with the
-          # workspace, or cargo refuses the release version ("failed to select a
-          # version for the requirement ... candidate versions found which didn't match").
-          lines = text.splitlines(keepends=True)
-          dep_updates = 0
-          old_requirement = f'version = "{old}"'
-          new_requirement = f'version = "{version}"'
-          for index, line in enumerate(lines):
-              if 'path = "crates/' in line and old_requirement in line:
-                  lines[index] = line.replace(old_requirement, new_requirement, 1)
-                  dep_updates += 1
-          leftover = [
-              line.strip()
-              for line in lines
-              if 'path = "crates/' in line and re.search(r'version\s*=\s*"[^"]+"', line) and new_requirement not in line
-          ]
-          if dep_updates == 0 or leftover:
-              raise SystemExit(
-                  "::error::Cargo.toml internal path dependency versions did not align to "
-                  + version
-                  + (": " + "; ".join(leftover) if leftover else "")
-              )
-          cargo_path.write_text("".join(lines), encoding="utf-8")
-
-          lock_path = Path("Cargo.lock")
-          lock = lock_path.read_text(encoding="utf-8")
-          parts = re.split(r"(?=\n\[\[package\]\]\n)", lock)
-          updated = 0
-          out = []
-          for part in parts:
-              if part.startswith("\n[[package]]\n") and 'source = "' not in part:
-                  part, count = re.subn(r'(?m)^version = "' + re.escape(old) + r'"$', f'version = "{version}"', part, count=1)
-                  updated += count
-              out.append(part)
-          lock_path.write_text("".join(out), encoding="utf-8")
-          if updated == 0:
-              raise SystemExit("::error::Cargo.lock has no workspace packages at the old version " + old)
-          print(f"Cargo workspace version {old} -> {version} ({dep_updates} path dependencies, {updated} lockfile entries)")
-          PY
-            grep -A5 '^\[workspace\.package\]$' Cargo.toml | grep -qx "version = \"$version\""
-          }
 
           mapfile -t EXISTING_RELEASE_BRANCHES < <(
             git ls-remote --heads origin 'refs/heads/release/v*' |
@@ -248,7 +136,7 @@ jobs:
             RELEASE_SHA="$(git rev-parse "refs/remotes/origin/$RELEASE_BRANCH")"
             PARENT_SHA="$(git rev-parse "$RELEASE_SHA^")"
             SUBJECT="$(git show -s --format=%s "$RELEASE_SHA")"
-            BRANCH_VERSION="$(git show "$RELEASE_SHA:package.json" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).version))")"
+            BRANCH_VERSION="$(git show "$RELEASE_SHA:Cargo.toml" | python3 "$VERSION_TOOL" get -)"
 
             if [[ "$SUBJECT" != "chore(release): $TAG" || "$BRANCH_VERSION" != "$VERSION" ]] || ! git merge-base --is-ancestor "$PARENT_SHA" "$MAIN_SHA"; then
               echo "::error::Existing $RELEASE_BRANCH has unexpected metadata or is not based on current main history. Refusing to overwrite it."
@@ -257,15 +145,9 @@ jobs:
 
             EXISTING_GRADLE_VERSION="$(git show "$RELEASE_SHA:android/android/gradle.properties" | sed -n 's/^pdfcraft\.version=//p' | head -n 1)"
             EXISTING_GRADLE_CODE="$(git show "$RELEASE_SHA:android/android/gradle.properties" | sed -n 's/^pdfcraft\.versionCode=//p' | head -n 1)"
-            EXPECTED_ANDROID_CODE="$(android_version_code "$VERSION")"
+            EXPECTED_ANDROID_CODE="$(python3 "$VERSION_TOOL" android-code "$VERSION")"
             if [[ "$EXISTING_GRADLE_VERSION" != "$VERSION" || "$EXISTING_GRADLE_CODE" != "$EXPECTED_ANDROID_CODE" ]]; then
               echo "::error::Existing $RELEASE_BRANCH has mismatched Android version metadata (pdfcraft.version=$EXISTING_GRADLE_VERSION, pdfcraft.versionCode=$EXISTING_GRADLE_CODE)."
-              exit 1
-            fi
-
-            EXISTING_CARGO_VERSION="$(git show "$RELEASE_SHA:Cargo.toml" | sed -n '/^\[workspace\.package\]$/,/^\[/s/^version = "\(.*\)"$/\1/p' | head -n 1)"
-            if [[ "$EXISTING_CARGO_VERSION" != "$VERSION" ]]; then
-              echo "::error::Existing $RELEASE_BRANCH has mismatched Cargo workspace version ($EXISTING_CARGO_VERSION, expected $VERSION)."
               exit 1
             fi
 
@@ -287,25 +169,20 @@ jobs:
               fi
               echo "Resuming the exact tagged release $TAG."
             else
-              EXPECTED_VERSION="$(calculate_next_version)"
+              EXPECTED_VERSION="$(python3 "$VERSION_TOOL" next "$BASE_VERSION" "$BUMP_TYPE")"
               if [[ "$VERSION" != "$EXPECTED_VERSION" ]]; then
                 echo "::error::Untagged recovery branch $RELEASE_BRANCH is not the next version ($EXPECTED_VERSION)."
                 exit 1
               fi
-
               if [[ "$PARENT_SHA" != "$MAIN_SHA" ]]; then
-                # Recreate only an untagged, validated branch whose base is an
-                # ancestor of current main. This brings newly merged main code in.
                 echo "Refreshing stale, untagged release branch from current main."
                 git push origin --delete "$RELEASE_BRANCH"
                 git checkout -b "$RELEASE_BRANCH" "$MAIN_SHA"
-                npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
-                npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
-                write_android_version "$VERSION"
-                write_cargo_version "$VERSION"
+                python3 "$VERSION_TOOL" bump "$VERSION"
+                python3 "$VERSION_TOOL" write-android "$VERSION"
                 git config user.name "github-actions[bot]"
                 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                git add package.json package-lock.json android/android/gradle.properties Cargo.toml Cargo.lock
+                git add Cargo.toml Cargo.lock android/android/gradle.properties
                 git commit -m "chore(release): $TAG"
                 RELEASE_SHA="$(git rev-parse HEAD)"
                 git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -314,7 +191,7 @@ jobs:
               fi
             fi
           else
-            VERSION="$(calculate_next_version)"
+            VERSION="$(python3 "$VERSION_TOOL" next "$BASE_VERSION" "$BUMP_TYPE")"
             TAG="v$VERSION"
             RELEASE_BRANCH="release/v$VERSION"
             if git ls-remote --exit-code --heads origin "refs/heads/$RELEASE_BRANCH" >/dev/null 2>&1; then
@@ -322,13 +199,11 @@ jobs:
               exit 1
             fi
             git checkout -b "$RELEASE_BRANCH" "$MAIN_SHA"
-            npm version "$BASE_VERSION" --no-git-tag-version --allow-same-version >/dev/null
-            npm version "$BUMP_TYPE" --no-git-tag-version >/dev/null
-            write_android_version "$VERSION"
-            write_cargo_version "$VERSION"
+            python3 "$VERSION_TOOL" bump "$VERSION"
+            python3 "$VERSION_TOOL" write-android "$VERSION"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json android/android/gradle.properties Cargo.toml Cargo.lock
+            git add Cargo.toml Cargo.lock android/android/gradle.properties
             git commit -m "chore(release): $TAG"
             RELEASE_SHA="$(git rev-parse HEAD)"
             git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
@@ -342,128 +217,20 @@ jobs:
               exit 1
             fi
             git tag -a "$TAG" "$RELEASE_SHA" -m "PuthiBook $TAG"
-            git push origin "$TAG"
+            git push origin "refs/tags/$TAG"
           fi
 
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "branch=$RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
-          echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >>"$GITHUB_OUTPUT"
+          echo "tag=$TAG" >>"$GITHUB_OUTPUT"
+          echo "branch=$RELEASE_BRANCH" >>"$GITHUB_OUTPUT"
+          echo "release_sha=$RELEASE_SHA" >>"$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >>"$GITHUB_OUTPUT"
 
-          {
-            echo "### Release source prepared"
-            echo "- Version: $VERSION"
-            echo "- Tag: $TAG"
-            echo "- Branch: $RELEASE_BRANCH"
-            echo "- Commit: $RELEASE_SHA"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  lint:
-    name: Lint desktop sources
+  rust-check:
+    name: Rust workspace check and core tests
     needs: prepare-release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout exact release commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare-release.outputs.release_sha }}
-          persist-credentials: false
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Verify checked-out release source
-        shell: pwsh
-        env:
-          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $actual = (git rev-parse HEAD).Trim()
-          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
-      - name: Run lint
-        run: npm run lint
-
-  test:
-    name: Jest and engine verification
-    needs: prepare-release
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout exact release commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare-release.outputs.release_sha }}
-          persist-credentials: false
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Verify checked-out release source
-        shell: pwsh
-        env:
-          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $actual = (git rev-parse HEAD).Trim()
-          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
-      - name: Run Jest
-        run: npm test -- --runInBand
-      - name: Verify PDF engines and OCR text layer
-        run: |
-          node scripts/pdf-verify.mjs
-          node scripts/pdf-ops-verify.mjs
-          node scripts/ocr-text-layer-check.mjs
-
-  e2e-windows:
-    name: Windows Playwright E2E
-    needs: prepare-release
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout exact release commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare-release.outputs.release_sha }}
-          persist-credentials: false
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Verify checked-out release source
-        shell: pwsh
-        env:
-          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $actual = (git rev-parse HEAD).Trim()
-          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
-      - name: Run Electron end-to-end and accessibility tests
-        run: npm run test:e2e
-      - name: Upload E2E artifacts
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: puthibook-release-e2e-artifacts
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  build-portable:
-    name: Build Windows portable ZIP
-    needs: [prepare-release, lint, test, e2e-windows]
-    runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout exact release commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -471,132 +238,29 @@ jobs:
           ref: ${{ needs.prepare-release.outputs.release_sha }}
           persist-credentials: false
 
-      - name: Verify checked-out release source
-        shell: pwsh
-        env:
-          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $actual = (git rev-parse HEAD).Trim()
-          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          node-version: '24'
-          cache: npm
+          toolchain: stable
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
 
-      - name: Build portable application
-        run: npm run make
+      - name: Check native workspace
+        run: cargo check --locked --workspace --exclude xtask
 
-      - name: Package portable ZIP
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $source = 'dist/PuthiBook-win32-x64'
-          if (-not (Test-Path "$source/PuthiBook.exe")) { throw 'Portable executable was not produced.' }
-          Compress-Archive -Path "$source/*" -DestinationPath 'PuthiBook-Portable-Windows-x64.zip' -CompressionLevel Optimal
+      - name: Bengali / Bijoy / OCR tests
+        run: cargo test --locked -p puthibook-bangla
 
-      - name: Upload portable artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: puthibook-portable
-          path: PuthiBook-Portable-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 7
+      - name: Redaction tests
+        run: cargo test --locked -p pdfcraft-redact --lib -- redaction
 
-  build-installer:
-    name: Build Windows NSIS installer and updater metadata
-    needs: [prepare-release, lint, test, e2e-windows]
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - name: Checkout exact release commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare-release.outputs.release_sha }}
-          persist-credentials: false
-
-      - name: Verify checked-out release source
-        shell: pwsh
-        env:
-          EXPECTED_SHA: ${{ needs.prepare-release.outputs.release_sha }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $actual = (git rev-parse HEAD).Trim()
-          if ($actual -ne $env:EXPECTED_SHA) { throw "Release source mismatch: $actual" }
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      # Signs the installer when a code-signing certificate is configured
-      # (CSC_LINK + CSC_KEY_PASSWORD repository secrets). Without one the
-      # installer is built unsigned, which triggers SmartScreen's
-      # "Unknown publisher" prompt on end-user machines.
-      - name: Build NSIS installer
-        shell: pwsh
-        env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ($env:CSC_LINK) {
-            Write-Host 'Code-signing certificate configured: building a signed installer.'
-            npx electron-builder --win --x64 --publish never
-          } else {
-            Write-Host '::warning::No CSC_LINK secret: building an UNSIGNED installer (SmartScreen will show "Unknown publisher").'
-            npx electron-builder --win --x64 --publish never --config.win.signAndEditExecutable=false
-          }
-          if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
-
-      - name: Verify installer and updater metadata
-        shell: pwsh
-        env:
-          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $installers = @(Get-ChildItem 'installer/PuthiBook-Setup-*.exe' -File)
-          if ($installers.Count -ne 1) { throw "Expected exactly one NSIS installer; found $($installers.Count)." }
-          $installer = $installers[0]
-          $manifestPath = 'installer/latest.yml'
-          if (-not (Test-Path $manifestPath)) { throw 'latest.yml was not produced.' }
-          $manifest = Get-Content $manifestPath -Raw
-          if ($manifest -notmatch "(?m)^version:\s*$([regex]::Escape($env:EXPECTED_VERSION))\s*$") {
-            throw 'latest.yml version does not match the release version.'
-          }
-          if ($manifest -notmatch "(?m)^path:\s*$([regex]::Escape($installer.Name))\s*$") {
-            throw 'latest.yml installer path does not match the generated installer.'
-          }
-          $blockmap = "$($installer.FullName).blockmap"
-          if (-not (Test-Path $blockmap)) { throw 'NSIS blockmap is missing.' }
-          if ((Get-Item $installer.FullName).Length -le 0) { throw 'NSIS installer is empty.' }
-          if ((Get-Item $manifestPath).Length -le 0) { throw 'latest.yml is empty.' }
-          Get-FileHash $installer.FullName -Algorithm SHA256
-          Get-Item $manifestPath, $blockmap | Select-Object Name, Length
-
-      - name: Upload installer and updater metadata
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: puthibook-installer
-          path: |
-            installer/PuthiBook-Setup-*.exe
-            installer/latest.yml
-            installer/*.blockmap
-          if-no-files-found: error
-          retention-days: 7
+      - name: Engine tests
+        run: cargo test --locked -p pdfcraft-engine --lib
 
   build-native-windows:
     name: Build native Rust Windows update asset
-    needs: [prepare-release]
+    needs: [prepare-release, rust-check]
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -650,6 +314,17 @@ jobs:
           cargo build --release --locked -p puthibook --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE." }
 
+      - name: Sign native executable
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:WINDOWS_CERTIFICATE = $env:CSC_LINK
+          $env:WINDOWS_CERTIFICATE_PASSWORD = $env:CSC_KEY_PASSWORD
+          & ./packaging/windows/sign.ps1 -Required -AllowUntrustedRoot 'target/x86_64-pc-windows-msvc/release/puthibook.exe'
+
       - name: Verify executable and assemble portable update package
         shell: pwsh
         env:
@@ -687,9 +362,111 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload signed native executable for installer job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: puthibook-native-exe
+          path: target/x86_64-pc-windows-msvc/release/puthibook.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  build-rust-installer:
+    name: Build Rust NSIS installer
+    needs: [prepare-release, rust-check, build-native-windows]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Download signed native executable
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: puthibook-native-exe
+          path: native-exe
+
+      - name: Locate or install NSIS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $makensis = Get-Command makensis.exe -ErrorAction SilentlyContinue
+          if (-not $makensis) {
+            $candidate = 'C:\Program Files (x86)\NSIS\makensis.exe'
+            if (Test-Path $candidate) {
+              Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $candidate)
+            } else {
+              choco install nsis -y --no-progress
+              Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files (x86)\NSIS'
+            }
+          }
+
+      - name: Build NSIS setup for the native executable
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'native-exe\puthibook.exe').Path
+          $out = Join-Path (Get-Location) "PuthiBook-Setup-$($env:EXPECTED_VERSION).exe"
+          & makensis.exe "/DVERSION=$($env:EXPECTED_VERSION)" "/DPUTHIBOOK_EXE=$exe" "/DOUTFILE=$out" 'packaging\windows\puthibook-installer.nsi'
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE." }
+          if (-not (Test-Path $out) -or (Get-Item $out).Length -le 0) { throw 'NSIS setup was not produced.' }
+          Get-FileHash $out -Algorithm SHA256
+
+      - name: Sign NSIS setup
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:WINDOWS_CERTIFICATE = $env:CSC_LINK
+          $env:WINDOWS_CERTIFICATE_PASSWORD = $env:CSC_KEY_PASSWORD
+          & ./packaging/windows/sign.ps1 -Required -AllowUntrustedRoot "PuthiBook-Setup-$($env:EXPECTED_VERSION).exe"
+
+      - name: Upload NSIS installer and updater metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: puthibook-installer
+          path: PuthiBook-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  installer-smoke:
+    name: Rust NSIS installer smoke test
+    needs: [prepare-release, build-rust-installer]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha }}
+          persist-credentials: false
+
+      - name: Download NSIS installer artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: puthibook-installer
+          path: installer-smoke-assets
+
+      - name: Run installer smoke
+        shell: pwsh
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-ChildItem 'installer-smoke-assets/PuthiBook-Setup-*.exe' -File | Select-Object -First 1
+          if (-not $installer) { throw 'Installer artifact not found.' }
+          & ./scripts/rust-installer-smoke.ps1 -InstallerPath $installer.FullName -ExpectedVersion $env:EXPECTED_VERSION
+
   build-android:
     name: Build Android release APKs
-    needs: [prepare-release, lint, test, e2e-windows]
+    needs: [prepare-release, rust-check]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -734,7 +511,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # the Rust release and targets rust-toolchain.toml names
       - name: Install Rust
         working-directory: android/android
         run: rustup toolchain install
@@ -764,8 +540,6 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/release.p12"
           echo "PDFCRAFT_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
 
-      # one APK per ABI: 64-bit ARM for most phones (puthibook-android-<version>.apk),
-      # 32-bit ARM for older and low-end ones (puthibook-android-<version>-armeabi-v7a.apk)
       - name: Build signed release APKs
         working-directory: android/android
         env:
@@ -816,118 +590,14 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
 
-  installer-smoke:
-    name: Installer smoke and upgrade test
-    permissions:
-      contents: read
-    continue-on-error: true
-    needs: [prepare-release, build-installer, lint, test, e2e-windows]
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout exact release commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare-release.outputs.release_sha }}
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-
-      - name: Download installer artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: puthibook-installer
-          path: installer-smoke-assets
-
-      - name: Locate previous release installer
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $previous = ''
-          $foundCandidate = $false
-          $releasesJson = gh api --paginate "repos/${{ github.repository }}/releases?per_page=100"
-          if ($LASTEXITCODE -ne 0 -or -not $releasesJson) { throw "Failed to list releases." }
-          $releases = $releasesJson | ConvertFrom-Json
-          $candidates = @($releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -ne $env:TARGET_TAG })
-          foreach ($candidate in $candidates) {
-            $foundCandidate = $true
-            $encodedTag = [System.Uri]::EscapeDataString($candidate.tag_name)
-            $detailJson = gh api "repos/${{ github.repository }}/releases/tags/$encodedTag"
-            if ($LASTEXITCODE -ne 0 -or -not $detailJson) { throw "Failed to load release $($candidate.tag_name)." }
-            $detail = $detailJson | ConvertFrom-Json
-            $asset = @($detail.assets | Where-Object { $_.name -match '^PuthiBook-Setup-.*\.exe$' -and $_.state -eq 'uploaded' })[0]
-            if (-not $asset) { continue }
-            if (-not $asset.digest) { throw "Release asset $($asset.name) has no digest recorded; cannot verify the previous installer." }
-            if ($asset.digest -notmatch '^(?i:sha256):([0-9a-f]{64})$') { throw "Release asset $($asset.name) has an invalid digest format: $($asset.digest)." }
-            $expected = $Matches[1].ToLowerInvariant()
-            $dir = 'installer-smoke-assets/previous'
-            New-Item -ItemType Directory -Path $dir -Force | Out-Null
-            & gh release download $candidate.tag_name --pattern $asset.name --dir $dir --clobber
-            if ($LASTEXITCODE -ne 0) { throw "gh release download failed for $($asset.name)." }
-            $downloaded = Join-Path $dir $asset.name
-            if (-not (Test-Path $downloaded)) { throw "Downloaded previous installer missing: $downloaded" }
-            $computed = (Get-FileHash -Path $downloaded -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($computed -ne $expected) { throw "SHA-256 mismatch for previous installer $($asset.name)." }
-            $previous = $downloaded
-            break
-          }
-          if ($foundCandidate -and -not $previous) {
-            throw "A previous stable release exists but no downloadable PuthiBook-Setup-*.exe asset was found."
-          }
-          if (-not $previous) {
-            Write-Host 'No previous stable release; the upgrade install is skipped (fresh install already covered).'
-          } else {
-            Write-Host "Previous release installer: $($previous)"
-          }
-          "PREVIOUS_INSTALLER=$previous" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Run installer smoke, upgrade, and uninstall checks
-        shell: pwsh
-        env:
-          EXPECTED_VERSION: ${{ needs.prepare-release.outputs.version }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $installer = Get-ChildItem 'installer-smoke-assets/PuthiBook-Setup-*.exe' -File |
-            Select-Object -First 1
-          if (-not $installer) { throw 'Installer artifact not found.' }
-          $arguments = @{
-            InstallerPath    = $installer.FullName
-            ExpectedVersion  = $env:EXPECTED_VERSION
-          }
-          if ($env:PREVIOUS_INSTALLER) {
-            $arguments.PreviousInstallerPath = $env:PREVIOUS_INSTALLER
-          }
-          & ./scripts/installer-smoke.ps1 @arguments
-
-      - name: Upload smoke diagnostics
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: puthibook-installer-smoke-diagnostics
-          path: installer-smoke-assets/
-          if-no-files-found: ignore
-          retention-days: 7
-
   publish:
     name: Publish and verify GitHub Release
-    needs: [prepare-release, lint, test, e2e-windows, build-portable, build-installer, build-native-windows, installer-smoke, build-android]
+    needs: [prepare-release, rust-check, build-native-windows, build-rust-installer, installer-smoke, build-android]
     permissions:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Download portable artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: puthibook-portable
-          path: release-assets
-
       - name: Download installer artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -953,17 +623,12 @@ jobs:
         run: |
           set -euo pipefail
           test -s "PuthiBook-Setup-$EXPECTED_VERSION.exe"
-          test -s "PuthiBook-Setup-$EXPECTED_VERSION.exe.blockmap"
-          test -s latest.yml
-          test -s PuthiBook-Portable-Windows-x64.zip
           test -s "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip"
           unzip -Z1 "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" | grep -qx 'puthibook.exe'
           unzip -Z1 "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" | grep -qx 'portable.txt'
           test -s "puthibook-android-$EXPECTED_VERSION.apk"
           test -s "puthibook-android-$EXPECTED_VERSION-armeabi-v7a.apk"
-          grep -Eq "^version: ['\"]?$EXPECTED_VERSION" latest.yml
-          grep -Eq "^path: ['\"]?PuthiBook-Setup-$EXPECTED_VERSION\.exe" latest.yml
-          sha256sum PuthiBook-Setup-*.exe PuthiBook-Setup-*.exe.blockmap latest.yml PuthiBook-Portable-Windows-x64.zip "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" puthibook-android-*.apk > SHA256SUMS.txt
+          sha256sum "PuthiBook-Setup-$EXPECTED_VERSION.exe" "puthibook-$EXPECTED_VERSION-windows-x64-portable.zip" puthibook-android-*.apk > SHA256SUMS.txt
           test -s SHA256SUMS.txt
 
       - name: Publish or update the exact-tag GitHub Release
@@ -981,6 +646,34 @@ jobs:
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add migration notice to release notes
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+        with:
+          script: |
+            const tag = process.env.RELEASE_TAG;
+            const { data: release } = await github.rest.repos.getReleaseByTag({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag
+            });
+            const notice = [
+              "## PuthiBook 2.0 - native Rust Windows app",
+              "",
+              "This release replaces the retired Node.js + Electron Windows app with the native Rust/egui app.",
+              "",
+              "**Upgrading from 1.4.x (Electron):** uninstall the old PuthiBook from Windows Settings > Apps before installing this release. The Electron installer and its `latest.yml` update feed are no longer published, so existing 1.4.x installs will not update automatically.",
+              "",
+              "Windows assets: `PuthiBook-Setup-<version>.exe` (NSIS setup) and `puthibook-<version>-windows-x64-portable.zip` (portable update asset)."
+            ].join("\n");
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: release.id,
+              body: notice + "\n\n" + (release.body || "")
+            });
 
       - name: Verify published release and tag target
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -1004,6 +697,9 @@ jobs:
             if (release.prerelease !== (process.env.EXPECTED_PRERELEASE === "true")) {
               throw new Error("Published release prerelease flag does not match dispatch input.");
             }
+            if (!release.body || !release.body.includes("uninstall the old PuthiBook")) {
+              throw new Error("Migration notice missing from release notes.");
+            }
 
             const { data: ref } = await github.rest.git.getRef({
               owner: context.repo.owner,
@@ -1026,9 +722,6 @@ jobs:
             const assets = new Map(release.assets.map(asset => [asset.name, asset]));
             const required = [
               "PuthiBook-Setup-" + process.env.EXPECTED_VERSION + ".exe",
-              "PuthiBook-Setup-" + process.env.EXPECTED_VERSION + ".exe.blockmap",
-              "latest.yml",
-              "PuthiBook-Portable-Windows-x64.zip",
               "puthibook-" + process.env.EXPECTED_VERSION + "-windows-x64-portable.zip",
               "puthibook-android-" + process.env.EXPECTED_VERSION + ".apk",
               "puthibook-android-" + process.env.EXPECTED_VERSION + "-armeabi-v7a.apk",
@@ -1040,12 +733,12 @@ jobs:
                 throw new Error("Missing, empty, or unuploaded release asset: " + name);
               }
             }
-            core.info("Verified release tag, Windows installer/updater assets, native Windows portable update asset, Android APKs, and checksums.");
+            core.info("Verified release tag, migration notice, Rust NSIS installer, native portable update asset, Android APKs, and checksums.");
 
-      # Stable releases move main forward to the release commit so package.json
-      # and the Android version never lag behind the latest tag. Prereleases
-      # stay off main: a beta version there would trip the next release's
-      # "ahead of latest stable tag" guard.
+      # Stable releases move main forward to the release commit so the Cargo
+      # workspace and Android version never lag behind the latest tag.
+      # Prereleases stay off main: a beta version there would trip the next
+      # release's "ahead of latest stable tag" guard.
       - name: Fast-forward main to the release commit
         if: ${{ needs.prepare-release.outputs.prerelease != 'true' }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -1066,8 +759,6 @@ jobs:
               return;
             }
 
-            // Only a fast-forward is allowed: if main moved after the release
-            // branch was cut, the drift is left for a human to reconcile.
             const { data: releaseCommit } = await github.rest.repos.getCommit({ owner, repo, ref: releaseSha });
             const parentSha = releaseCommit.parents[0] ? releaseCommit.parents[0].sha : "";
             if (parentSha !== mainSha) {
