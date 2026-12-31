@@ -21,7 +21,9 @@
   This is the one place to adapt when the signing setup changes (an HSM/cloud key, a different
   timestamp server, ...). Optional overrides: WINDOWS_TIMESTAMP_URL, SIGNTOOL (path to signtool.exe).
   For Azure Trusted Signing, the Microsoft.Trusted.Signing.Client package download is pinned by
-  version+SHA256 and verified before use. Timestamp defaults use HTTPS.
+  version+SHA256 and verified before use. Timestamp defaults use SHA-256 RFC3161 HTTP
+  endpoints: this Windows SDK's signtool rejects HTTPS URLs with "Invalid Timestamp URL".
+  Override with WINDOWS_TIMESTAMP_URL when a supported HTTPS endpoint is available.
 
 .EXAMPLE
   pwsh packaging/windows/sign.ps1 dist/puthibook.exe dist/PuthiBook.msi
@@ -106,7 +108,7 @@ try {
     Write-Output "Signing with WINDOWS_CERTIFICATE: $($Files -join ', ')"
     $pfx = Join-Path $tmp 'cert.pfx'
     [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'https://timestamp.digicert.com' }
+    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
     $signArgs = $common + @('/tr', $ts, '/f', $pfx)
     if ($env:WINDOWS_CERTIFICATE_PASSWORD) { $signArgs += @('/p', $env:WINDOWS_CERTIFICATE_PASSWORD) }
     Invoke-SignTool ($signArgs + $Files)
@@ -138,7 +140,7 @@ try {
       CodeSigningAccountName = $env:AZURE_SIGNING_ACCOUNT
       CertificateProfileName = $env:AZURE_CERT_PROFILE
     } | ConvertTo-Json | Set-Content -Path $metadata -Encoding utf8
-    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'https://timestamp.acs.microsoft.com' }
+    $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.acs.microsoft.com' }
     Invoke-SignTool ($common + @('/tr', $ts, '/dlib', $dlib.FullName, '/dmdf', $metadata) + $Files)
   }
   if ($AllowUntrustedRoot) {
